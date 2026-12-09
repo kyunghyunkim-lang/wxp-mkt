@@ -48,6 +48,16 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px;font-size:14px;color:#cfe0d6}
 .how div{background:#ffffff14;border-radius:10px;padding:8px}
 .how b{display:block;color:#fff;font-size:15px}
+.fsb{position:absolute;top:8px;right:8px;z-index:2;display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px 6px 12px;border:0;border-radius:999px;background:#000b;color:#fff;font:700 14px "Noto Sans KR",sans-serif;cursor:pointer;touch-action:manipulation}
+.fsb:hover{background:#000d}.fsb:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+.fsb svg{width:16px;height:16px;flex:none}
+.rot{display:none;margin:10px 0 0;text-align:center;font-weight:700;color:var(--muted)}
+@media (pointer:coarse) and (orientation:portrait){body.fs .rot{display:block}}
+body.fs{overflow-x:hidden}
+body.fs h1,body.fs .sub{display:none}
+body.fs .wrap{max-width:none;padding:0}
+body.fs .game{border:0;border-radius:0;min-height:100vh;min-height:100dvh;padding:8px;box-shadow:none}
+body.fs .stage{width:min(100%,calc((100vh - 130px)*16/9));width:min(100%,calc((100dvh - 130px)*16/9));margin:0 auto}
 #toast{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#000c;color:#fff;font-weight:900;padding:8px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 .ctrl{display:none}
@@ -69,6 +79,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 }
 @media (max-width:600px){.ov{position:fixed;z-index:20}}
 @media (pointer:coarse) and (orientation:landscape){
+  body.fs .stage{width:min(100%,calc((100dvh - 76px)*16/9))}
   h1,.sub,.foot{display:none}
   body{padding-bottom:0}
   .wrap{padding:8px 10px}
@@ -99,11 +110,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
     <div class="stage" id="stage">
       <canvas id="c" width="960" height="540" aria-label="지하철 객차 게임 화면"></canvas>
       <div id="toast"></div>
+      <button class="fsb" id="fsBtn" type="button" aria-pressed="false"></button>
       <div class="ov" id="ov">
         <div class="card" id="card">
           <h2>지옥철 탈출하기</h2>
           <p>안내방송이 말해주는 쪽 문으로 나가세요. 열차가 서고 문이 열려 있는 동안만 내릴 수 있어요. 타려는 사람들이 밀고 들어옵니다.</p>
-          <div class="how"><div><b>이동</b>WASD · 방향키<br>모바일: 아래 방향 버튼</div><div><b>밀기</b>Space · 밀기 버튼<br>체력 30 소모</div><div><b>기회 3번</b>3역부터는 안내방송이 늦어요</div></div>
+          <div class="how"><div><b>이동</b>WASD · 방향키<br>모바일: 아래 방향 버튼</div><div><b>밀기</b>Space · 밀기 버튼<br>체력 30 소모 · 전체화면 F</div><div><b>기회 3번</b>3역부터는 안내방송이 늦어요</div></div>
           <p class="dexh">빌런 도감 · 역이 지날수록 하나씩 등장</p>
           <ul class="dex">
             <li><i style="background:#e04848"></i><span><b>문 앞 버팀족</b> 두 번 밀어야 비켜요</span></li>
@@ -119,6 +131,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
         </div>
       </div>
     </div>
+    <p class="rot">휴대폰을 가로로 돌리면 게임 화면이 더 커져요</p>
     <div class="ctrl" id="ctrl">
       <span></span>
       <div class="pad" id="pad" role="group" aria-label="방향 조작"><span class="u" data-d="u">▲</span><span class="l" data-d="l">◀</span><span class="r" data-d="r">▶</span><span class="d" data-d="d">▼</span></div>
@@ -582,6 +595,31 @@ cv.addEventListener('pointerdown',e=>{if(S.mode!=='play')return;const p=toGame(e
 cv.addEventListener('pointermove',e=>{if(joy&&joy.on&&e.pointerId===joy.id){const p=toGame(e);joy.x=p.x;joy.y=p.y}});
 const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy.on=false};
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+const fsBtn=$('fsBtn');
+const ICON_IN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg>';
+const ICON_OUT='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 1v4H1M15 5h-4V1M11 15v-4h4M1 11h4v4"/></svg>';
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function setFs(on){
+  document.body.classList.toggle('fs',on);
+  fsBtn.innerHTML=(on?ICON_OUT:ICON_IN)+'<span>'+(on?'기본화면':'전체화면')+'</span>';
+  fsBtn.setAttribute('aria-pressed',String(on));
+  fsBtn.setAttribute('aria-label',on?'기본화면으로 돌아가기':'전체화면으로 보기');
+  window.scrollTo(0,0);
+}
+async function toggleFs(){
+  const on=!document.body.classList.contains('fs');
+  setFs(on);
+  try{
+    const el=document.documentElement;
+    if(on){if(el.requestFullscreen)await el.requestFullscreen({navigationUI:'hide'});else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen()}
+    else if(fsEl()){if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen()}
+  }catch(e){/* browser refused (iPhone, embedded frame): the enlarged layout still applies */}
+}
+const onFsChange=()=>{if(!fsEl()&&document.body.classList.contains('fs')&&onFsChange.was)setFs(false);onFsChange.was=!!fsEl()};
+document.addEventListener('fullscreenchange',onFsChange);document.addEventListener('webkitfullscreenchange',onFsChange);
+fsBtn.addEventListener('click',()=>{toggleFs();fsBtn.blur()});
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)toggleFs()});
+setFs(false);
 $('shove').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();shove()});
 
 // title backdrop: a packed car idling
