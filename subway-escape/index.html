@@ -31,9 +31,9 @@ h1{font:400 clamp(30px,5vw,46px)/1.05 "Black Han Sans",sans-serif;margin:0 0 4px
 .stats .t{font:400 26px/1 "Black Han Sans",sans-serif;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
 .stats .t.hot{color:var(--warn)}
 .lives{display:flex;gap:4px}.lives i{width:14px;height:14px;border-radius:50%;background:var(--line)}.lives i.off{background:var(--edge)}
-.stage{position:relative;border-radius:12px;overflow:hidden;background:#111;aspect-ratio:16/9;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ov{position:absolute;inset:0;display:flex;overflow:auto;background:#0c120fd9;color:#fff;text-align:center;padding:20px}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#111;aspect-ratio:16/9;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#0c120fd9;color:#fff;text-align:center;padding:20px}
 .ov[hidden]{display:none}
 .card{max-width:600px;margin:auto}
 .dex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:0 0 16px;padding:0;list-style:none;text-align:left;font-size:13px;color:#cfe0d6}
@@ -50,13 +50,36 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .how b{display:block;color:#fff;font-size:15px}
 #toast{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#000c;color:#fff;font-weight:900;padding:8px 18px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
-#shove{position:absolute;right:14px;bottom:14px;width:78px;height:78px;border-radius:50%;border:0;background:#ff7a1ae6;color:#fff;font:900 16px "Noto Sans KR",sans-serif;display:none;box-shadow:0 6px 0 #a94a06}
+.ctrl{display:none}
+.pad{position:relative;width:180px;height:180px;touch-action:none;-webkit-user-select:none;user-select:none}
+.pad span{position:absolute;width:62px;height:62px;display:grid;place-items:center;border-radius:16px;background:#1b2420f2;color:#fff;font-size:22px;box-shadow:0 5px 0 #0a0f0d;pointer-events:none}
+.pad span.on{background:var(--line);transform:translateY(3px);box-shadow:0 2px 0 #0a0f0d}
+.pad .u{left:59px;top:0}.pad .d{left:59px;bottom:5px}.pad .l{left:0;top:56px}.pad .r{right:0;top:56px}
+.pad::after{content:"";position:absolute;left:72px;top:69px;width:36px;height:36px;border-radius:50%;background:#1b2420aa}
+#shove{width:78px;height:78px;border-radius:50%;border:0;background:#ff7a1a;color:#fff;font:900 16px "Noto Sans KR",sans-serif;box-shadow:0 6px 0 #a94a06;touch-action:none;justify-self:center}
 #shove:active{transform:translateY(4px);box-shadow:0 2px 0 #a94a06}
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px;font-size:14px;color:var(--muted)}
 .meter{width:180px;height:12px;background:var(--edge);border-radius:99px;overflow:hidden}
 .meter i{display:block;height:100%;width:100%;background:var(--warn);transition:width .1s}
 .foot b{color:var(--ink)}
-@media (pointer:coarse){#shove{display:block}}
+@media (pointer:coarse){
+  .ctrl{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#0000,var(--bg) 28%)}
+  body{padding-bottom:230px}
+  .ov{position:fixed;z-index:20}
+}
+@media (max-width:600px){.ov{position:fixed;z-index:20}}
+@media (pointer:coarse) and (orientation:landscape){
+  h1,.sub,.foot{display:none}
+  body{padding-bottom:0}
+  .wrap{padding:8px 10px}
+  .game{padding:8px}
+  .hud{margin-bottom:6px}
+  .stage{width:min(100%,calc((100dvh - 96px)*16/9));margin:0 auto}
+  .ctrl{grid-template-columns:auto minmax(0,1fr) auto;background:none;pointer-events:none;padding:0 10px calc(8px + env(safe-area-inset-bottom))}
+  .ctrl>span:first-child{display:none}
+  .pad{grid-column:1;pointer-events:auto;transform:scale(.72);transform-origin:left bottom;margin-top:-50px}
+  #shove{grid-column:3;pointer-events:auto}
+}
 @media(max-width:560px){.dex{grid-template-columns:1fr}}
 @media(max-width:720px){.hud{grid-template-columns:auto minmax(0,1fr)}.ann{grid-column:1/-1;order:3;white-space:normal}.how{grid-template-columns:1fr}.stats .t{font-size:22px}}
 @media(max-width:420px){.sign b{font-size:18px}.dot{width:26px;height:26px;border-width:5px}}
@@ -76,12 +99,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <div class="stage" id="stage">
       <canvas id="c" width="960" height="540" aria-label="지하철 객차 게임 화면"></canvas>
       <div id="toast"></div>
-      <button id="shove" type="button">밀기</button>
       <div class="ov" id="ov">
         <div class="card" id="card">
           <h2>지옥철 탈출하기</h2>
           <p>안내방송이 말해주는 쪽 문으로 나가세요. 열차가 서고 문이 열려 있는 동안만 내릴 수 있어요. 타려는 사람들이 밀고 들어옵니다.</p>
-          <div class="how"><div><b>이동</b>WASD · 방향키<br>모바일: 화면 드래그</div><div><b>밀기</b>Space · 밀기 버튼<br>체력 30 소모</div><div><b>기회 3번</b>3역부터는 안내방송이 늦어요</div></div>
+          <div class="how"><div><b>이동</b>WASD · 방향키<br>모바일: 아래 방향 버튼</div><div><b>밀기</b>Space · 밀기 버튼<br>체력 30 소모</div><div><b>기회 3번</b>3역부터는 안내방송이 늦어요</div></div>
           <p class="dexh">빌런 도감 · 역이 지날수록 하나씩 등장</p>
           <ul class="dex">
             <li><i style="background:#e04848"></i><span><b>문 앞 버팀족</b> 두 번 밀어야 비켜요</span></li>
@@ -96,6 +118,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
           <button class="btn" id="go" type="button">탑승하기</button>
         </div>
       </div>
+    </div>
+    <div class="ctrl" id="ctrl">
+      <span></span>
+      <div class="pad" id="pad" role="group" aria-label="방향 조작"><span class="u" data-d="u">▲</span><span class="l" data-d="l">◀</span><span class="r" data-d="r">▶</span><span class="d" data-d="d">▼</span></div>
+      <button id="shove" type="button">밀기</button>
     </div>
     <div class="foot"><span>체력</span><div class="meter"><i id="stb"></i></div><span>탈출한 역 <b id="cl">0</b></span><span>최고 기록 <b id="bs">0</b>점</span></div>
   </section>
@@ -128,7 +155,7 @@ $('bs').textContent=best;
 
 const S={puddles:[],rain:false,slow:0,callerNear:false,reveal:true,mode:'title',level:1,lives:3,score:0,cleared:0,stIdx:0,side:'top',phase:'travel',t:0,ppl:[],stamina:100,doorOpen:0,sway:0,swayT:0,nextSway:2,speed:1,tunnel:0,shake:0,flash:'',flashT:0,cool:0,openT:6,closingBeep:0};
 const P={x:0,y:0,vx:0,vy:0,r:12,m:1.4,face:0,me:true,say:null};
-const keys={};let joy=null;
+const keys={};let joy=null,padV=null,padId=null;
 
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -240,6 +267,7 @@ function physics(dt,settle){
     if(keys.ArrowLeft||keys.KeyA)ix--;if(keys.ArrowRight||keys.KeyD)ix++;
     if(keys.ArrowUp||keys.KeyW)iy--;if(keys.ArrowDown||keys.KeyS)iy++;
     if(joy&&joy.on){const dx=joy.x-joy.sx,dy=joy.y-joy.sy,l=Math.hypot(dx,dy);if(l>8){ix=dx/l*Math.min(1,l/50);iy=dy/l*Math.min(1,l/50)}}
+    if(padV){ix=padV.x;iy=padV.y}
     const l=Math.hypot(ix,iy);if(l>1){ix/=l;iy/=l}
     const sp=S.slow>0?80:140,k=Math.min(1,dt*10);
     P.vx+=(ix*sp-P.vx)*k;P.vy+=(iy*sp-P.vy)*k;
@@ -536,7 +564,19 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;if(e.code==='Space'&&!e.repeat)shove();
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;padV=null});
+const pad=$('pad');
+function padSet(e){
+  const r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  if(Math.hypot(dx,dy)<14)padV=null;
+  else{const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4);padV={x:Math.round(Math.cos(a)*1e3)/1e3,y:Math.round(Math.sin(a)*1e3)/1e3}}
+  for(const el of pad.children){const d=el.dataset.d,on=!!padV&&((d==='u'&&padV.y<-.3)||(d==='d'&&padV.y>.3)||(d==='l'&&padV.x<-.3)||(d==='r'&&padV.x>.3));el.classList.toggle('on',on)}
+}
+const padEnd=e=>{if(e.pointerId!==padId)return;padId=null;padV=null;for(const el of pad.children)el.classList.remove('on')};
+pad.addEventListener('pointerdown',e=>{e.preventDefault();padId=e.pointerId;try{pad.setPointerCapture(e.pointerId)}catch(_){}padSet(e)});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)padSet(e)});
+pad.addEventListener('pointerup',padEnd);pad.addEventListener('pointercancel',padEnd);
+pad.addEventListener('contextmenu',e=>e.preventDefault());
 const toGame=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
 cv.addEventListener('pointerdown',e=>{if(S.mode!=='play')return;const p=toGame(e);joy={on:true,id:e.pointerId,sx:p.x,sy:p.y,x:p.x,y:p.y};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(joy&&joy.on&&e.pointerId===joy.id){const p=toGame(e);joy.x=p.x;joy.y=p.y}});
