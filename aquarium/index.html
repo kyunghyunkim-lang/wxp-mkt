@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Koi Pond</title>
+<style>
+  /*
+    VOICE: quiet, airy, meditative — a place to zone out
+    IDEA: a sunlit water room rendered as a field of keycap glyph tiles
+    PICTURE: small goldfish drifting at different depths through a diagonal sunbeam
+    COLOUR and TYPE: day = pale stone + warm sun + goldfish orange; night = deep navy reef; JetBrains-style mono
+    LAYOUT: full-bleed canvas, tiny HUD corners, hamburger menu top right
+  */
+  body {
+    --bg: #e8edf2; --ink: #1f2a38; --dim: #6d7b8d; --key: #ffffff; --key-line: #cbd4de;
+    --panel: rgba(255, 255, 255, 0.9); --hover: #f1f4f8; --focus: #e8452c;
+  }
+  body[data-mode="night"] {
+    --bg: #080c14; --ink: #c7d3ee; --dim: #5b6a88; --key: #151d2c; --key-line: #26314a;
+    --panel: rgba(12, 17, 28, 0.94); --hover: #1c2639; --focus: #ffd75e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+  .hud {
+    position: fixed; left: 0; right: 0; pointer-events: none;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 18px 22px; font-size: 11px; letter-spacing: 0.06em; transition: opacity .6s ease;
+  }
+  .hud.top { top: 0; justify-content: flex-end; }
+  .hud.bottom { bottom: 0; align-items: flex-end; }
+  .hud.hidden { opacity: 0; }
+  .hud.hidden * { pointer-events: none !important; }
+  .brand { line-height: 1.8; }
+  .brand b { font-weight: 600; letter-spacing: 0.1em; }
+  .brand span, .stats { color: var(--dim); }
+  .stats { font-variant-numeric: tabular-nums; }
+  .stats em { color: var(--ink); font-style: normal; }
+
+  .key {
+    font: inherit; font-size: 11px; letter-spacing: 0.04em; color: var(--ink);
+    background: var(--key); border: 1px solid var(--key-line); border-bottom-width: 2px;
+    border-radius: 5px; padding: 6px 10px; cursor: pointer; pointer-events: auto;
+    transition: background .15s ease, transform .08s ease;
+  }
+  .key:hover { background: var(--hover); }
+  .key:active { transform: translateY(1px); border-bottom-width: 1px; }
+  .key:focus-visible, .menu button:focus-visible { outline: 1px solid var(--focus); outline-offset: 2px; }
+
+  .menu-wrap { position: relative; pointer-events: auto; }
+  .burger { width: 44px; height: 40px; display: grid; place-content: center; gap: 4px; padding: 0; }
+  .burger i { display: block; width: 16px; height: 2px; background: var(--ink); border-radius: 1px; transition: transform .2s ease, opacity .2s ease; }
+  .burger[aria-expanded="true"] i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .burger[aria-expanded="true"] i:nth-child(2) { opacity: 0; }
+  .burger[aria-expanded="true"] i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+  .menu {
+    position: absolute; right: 0; top: 48px; width: 296px; max-height: calc(100vh - 90px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--key-line); border-radius: 8px;
+    padding: 12px; backdrop-filter: blur(8px); box-shadow: 0 18px 40px rgba(20, 30, 50, 0.22);
+    animation: pop .16s ease-out;
+  }
+  .menu[hidden] { display: none; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+  .menu-h { font-size: 12px; padding: 2px 4px 10px; display: flex; justify-content: space-between; }
+  .menu-h span { color: var(--dim); font-size: 11px; }
+  .menu ul { list-style: none; display: grid; gap: 4px; }
+  .menu li { display: flex; gap: 4px; }
+  .menu .add {
+    flex: 1; display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 8px;
+    font: inherit; font-size: 13px; color: var(--ink); text-align: left;
+    background: var(--key); border: 1px solid var(--key-line); border-bottom-width: 2px; border-radius: 5px;
+    padding: 8px 10px; cursor: pointer; min-height: 42px;
+  }
+  .menu .add:hover { background: var(--hover); }
+  .menu .add:active { transform: translateY(1px); }
+  .menu .add code { font: inherit; font-size: 11px; white-space: pre; color: var(--dim); }
+  .menu .add em { font-style: normal; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .menu .rm {
+    width: 40px; font: inherit; font-size: 15px; color: var(--dim);
+    background: transparent; border: 1px solid var(--key-line); border-radius: 5px; cursor: pointer;
+  }
+  .menu .rm:hover { color: var(--ink); background: var(--hover); }
+  .menu .rm:disabled { opacity: .3; cursor: default; }
+  .menu-f { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--key-line); }
+  .menu-f .key { min-height: 36px; }
+
+  /* DAY / NIGHT: two radios as a keycap segmented toggle, same skin as the other keys */
+  .hud.top { gap: 8px; align-items: center; }
+  .mode {
+    position: relative; pointer-events: auto; display: grid; grid-template-columns: 1fr 1fr;
+    height: 40px; padding: 3px; background: var(--key);
+    border: 1px solid var(--key-line); border-bottom-width: 2px; border-radius: 5px;
+  }
+  .mode input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .mode .ind {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px);
+    background: var(--ink); border-radius: 3px; transition: transform .25s ease;
+  }
+  body[data-mode="night"] .mode .ind { transform: translateX(100%); }
+  .mode .seg {
+    position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 0 11px; font-size: 11px; letter-spacing: 0.06em; color: var(--dim); cursor: pointer;
+    transition: color .25s ease;
+  }
+  .mode .seg:hover { color: var(--ink); }
+  .mode .seg svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  body[data-mode="day"] .mode label[for="mDay"], body[data-mode="night"] .mode label[for="mNight"] { color: var(--bg); }
+  .mode input:focus-visible + label { outline: 1px solid var(--focus); outline-offset: 1px; border-radius: 3px; }
+  @media (prefers-reduced-motion: reduce) { .mode .ind, .mode .seg { transition: none; } }
+
+  @media (max-width: 640px) {
+    .hud { padding: 12px; }
+    .menu { width: min(296px, calc(100vw - 24px)); }
+  }
+</style>
+</head>
+<body data-mode="day">
+<canvas id="c" aria-label="ASCII 키캡으로 그린 금붕어들이 햇살 속을 헤엄치는 수조"></canvas>
+
+<div class="hud top">
+  <div class="mode" role="radiogroup" aria-label="수조 시간대">
+    <span class="ind" aria-hidden="true"></span>
+    <input type="radio" name="mode" id="mDay" value="day">
+    <label class="seg" for="mDay"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>DAY</label>
+    <input type="radio" name="mode" id="mNight" value="night">
+    <label class="seg" for="mNight"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 10.4A5.4 5.4 0 0 1 5.6 3.2a5.4 5.4 0 1 0 7.2 7.2z"/></svg>NIGHT</label>
+  </div>
+  <div class="menu-wrap">
+    <button class="key burger" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="물고기 추가 메뉴"><i></i><i></i><i></i></button>
+    <div class="menu" id="menu" hidden>
+      <div class="menu-h">물고기 넣기 <span>클릭하면 헤엄쳐 들어와요</span></div>
+      <ul id="list"></ul>
+      <div class="menu-f">
+        <button class="key" id="bClear">모두 비우기</button>
+        <button class="key" id="bReset">처음 수조로</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const RAMP = " .'`:;!ot%SX8#@";
+  const HALO = ".'`:;,-";
+
+  // ---------- themes ----------
+  const THEMES = {
+    day: {
+      haze: '#e3e9ef', tileMix: '#ffffff', tileK: 0.22, glyphMix: '#3a1a0a', glyphK: 0.5,
+      halo: '#94a2b4', grid: 'rgba(90, 110, 140, 0.09)', glow: [255, 244, 215], glowA: 160,
+      mote: '#ffffff', bubble: '#8fa3b8', ripple: '#7a9ab8', surf: '#ffffff', tileHi: 'rgba(255,255,255,0.9)',
+      shadow: 'rgba(40, 60, 90, 0.18)', dark: 'rgba(60, 70, 95,', food: ['#fff3c4', '#c98a00'],
+    },
+    night: {
+      haze: '#0c1424', tileMix: '#121a2a', tileK: 0.8, glyphMix: null, glyphK: 0,
+      halo: '#8fa3c8', grid: 'rgba(40, 54, 82, 0.2)', glow: [150, 205, 255], glowA: 62,
+      mote: '#e6f3ff', bubble: '#cfe4ff', ripple: '#7fd6ff', surf: '#a8e4ff', tileHi: 'rgba(78, 96, 132, 0.55)',
+      shadow: null, dark: 'rgba(0, 0, 0,', food: ['rgba(70, 58, 20, 0.9)', '#ffd75e'],
+    },
+  };
+  let mode = 'day';
+  try { mode = localStorage.getItem('koi-mode') === 'night' ? 'night' : 'day'; } catch (e) {}
+  let TH = THEMES[mode];
+
+  // ---------- helpers ----------
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  function hash(x, y, z) {
+    let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177 | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function vnoise(x, y, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const ell = (u, v, cx, cy, rx, ry) => { const a = (u - cx) / rx, b = (v - cy) / ry; return 1 - Math.sqrt(a * a + b * b); };
+  function tri(u, v, ax, ay, bx, by, cx, cy) {
+    const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (!d) return -1;
+    const l1 = ((by - cy) * (u - cx) + (cx - bx) * (v - cy)) / d;
+    const l2 = ((cy - ay) * (u - cx) + (ax - cx) * (v - cy)) / d;
+    return Math.min(l1, l2, 1 - l1 - l2) * 3;
+  }
+  function fishBody(u, v, cx, front, back, h, pinch) {
+    let ry;
+    if (u >= cx) { const x = (u - cx) / front; if (x > 1) return -1; ry = h * Math.sqrt(1 - x * x); }
+    else { const x = (cx - u) / back; if (x > 1) return -1; ry = h * (1 - pinch * Math.pow(x, 1.4)); }
+    return ry > 0 ? 1 - Math.abs(v) / ry : -1;
+  }
+  const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mixHex = (a, b, k) => { const A = hex2rgb(a), B = hex2rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+
+  // ---------- colors & caches ----------
+  const colors = [];
+  const ci = c => { let i = colors.indexOf(c); if (i < 0) { colors.push(c); i = colors.length - 1; } return i; };
+  let cache = new Map();
+  const memo = (key, fn) => { let v = cache.get(key); if (v === undefined) { v = fn(); cache.set(key, v); } return v; };
+  // q = haze level 0..4 (far fish fade into the water)
+  const tileCol = (i, q) => memo('t' + i + '_' + q, () => mixHex(mixHex(colors[i], TH.tileMix, TH.tileK), TH.haze, q * 0.11));
+  const glyphCol = (i, q) => memo('g' + i + '_' + q, () => mixHex(TH.glyphMix ? mixHex(colors[i], TH.glyphMix, TH.glyphK) : colors[i], TH.haze, q * 0.15));
+  const brightCol = (i, q) => memo('b' + i + '_' + q, () => mixHex(glyphCol(i, q), '#ffffff', mode === 'day' ? 0.5 : 0.35));
+  const finTile = (i, q) => memo('f' + i + '_' + q, () => mixHex(mixHex(colors[i], TH.tileMix, mode === 'day' ? 0.55 : 0.88), TH.haze, q * 0.11));
+
+  // S collects the strongest shape value for the current cell
+  const S = { d: -9, k: 0, c: 0 };
+  const body = (d, c, k = 1) => { const val = d > 0 ? 0.25 + 0.75 * d : d; if (val > S.d) { S.d = val; S.k = k; S.c = c; } };
+  const fin = (d, c) => { const val = d > 0 ? 0.2 + 0.5 * d : d * 0.8; if (val > S.d) { S.d = val; S.k = 3; S.c = c; } };
+
+  // carp-family silhouette (goldfish, koi), u forward, v down
+  function carp(f, u, v, tail) {
+    const p = f.pal, fl = Math.sin(f.ph) * 0.04;
+    const d = fishBody(u, v - 0.01, 0.05, 0.42, 0.36, 0.155, 0.6);
+    body(d, vnoise(u * 9 + 3, v * 9 + 7, f.seed) > p.amt ? p.spotC : p.bodyC, 1);
+    const tx = -0.29, te = -0.29 - tail;
+    fin(tri(u, v, tx, -0.01, te + fl, -0.2 - tail * 0.2, te * 0.85 + fl * 0.5, -0.01), p.bodyC);
+    fin(tri(u, v, tx, 0.02, te + fl, 0.21 + tail * 0.2, te * 0.85 + fl * 0.5, 0.02), p.bodyC);
+    fin(tri(u, v, 0.14, -0.12, -0.12, -0.11, 0.04, -0.24 + Math.sin(f.ph * 0.7) * 0.01), p.bodyC);
+    fin(tri(u, v, 0.21, 0.07, 0.09, 0.17 + Math.sin(f.ph * 1.6) * 0.025, 0.14, 0.08), p.bodyC);
+    fin(tri(u, v, -0.03, 0.12, -0.13, 0.13, -0.08, 0.21), p.bodyC);
+  }
+
+  // ---------- species (L in grid cells, before depth scaling) ----------
+  const SPECIES = {
+    gold: {
+      name: '금붕어', icon: '><>  ×3', L: 11, R: 0.66, speed: 2.4, vert: 0.6, phRate: 3.2, batch: 3,
+      variants: [
+        { body: '#ff6a1f', spot: '#ffae6e', amt: 0.62 }, { body: '#ff6a1f', spot: '#ffae6e', amt: 0.62 },
+        { body: '#ff7f2a', spot: '#ffd2a8', amt: 0.58 }, { body: '#e8452c', spot: '#ff9a5c', amt: 0.6 },
+        { body: '#f4f6fa', spot: '#ff6a1f', amt: 0.6 }, { body: '#f4f6fa', spot: '#dfe6f0', amt: 0.7 },
+      ],
+      shape(f, u, v) { carp(f, u, v, 0.27); },
+    },
+    koi: {
+      name: '잉어', icon: '><(((°>', L: 16, R: 0.6, speed: 2.1, vert: 0.35, phRate: 2.2,
+      variants: [
+        { body: '#f4f6fa', spot: '#e8452c', amt: 0.5 }, { body: '#ffc94a', spot: '#fff1b8', amt: 0.68 },
+        { body: '#8fb8ff', spot: '#ff8a5c', amt: 0.6 }, { body: '#f4f6fa', spot: '#ff8a4c', amt: 0.55 },
+      ],
+      shape(f, u, v) { carp(f, u, v, 0.2); },
+    },
+    angel: {
+      name: '엔젤피시', icon: '<°)}=-', L: 12, R: 0.7, speed: 1.7, vert: 0.3, phRate: 2,
+      variants: [{ body: '#ffd84a', spot: '#3d4f7a' }, { body: '#eef2f8', spot: '#ff8a4c' }, { body: '#7fa8f0', spot: '#ffd75e' }],
+      shape(f, u, v) {
+        const p = f.pal, fl = Math.sin(f.ph) * 0.03, sw = Math.sin(f.ph * 0.6) * 0.03;
+        body(ell(u, v, 0.04, 0, u > 0.04 ? 0.3 : 0.24, 0.25), Math.sin(u * 26 + 1) > 0.55 ? p.spotC : p.bodyC);
+        fin(tri(u, v, 0.14, -0.2, -0.12, -0.18, -0.34 + sw, -0.64), p.bodyC);
+        fin(tri(u, v, 0.12, 0.2, -0.12, 0.18, -0.32 + sw, 0.62), p.bodyC);
+        fin(tri(u, v, -0.18, 0, -0.42 + fl, -0.17, -0.42 + fl, 0.17), p.bodyC);
+      },
+    },
+    clown: {
+      name: '니모', icon: '><|||°>', L: 11, R: 0.62, speed: 1.9, vert: 0.4, phRate: 3.6,
+      variants: [{ body: '#ff7a1a', spot: '#ffffff', edge: '#1b1d24' }, { body: '#ff6a12', spot: '#ffffff', edge: '#1b1d24' }],
+      shape(f, u, v) {
+        // ocellaris: three white bands outlined in black, black-tipped rounded fins
+        const p = f.pal, fl = Math.sin(f.ph) * 0.035;
+        const d = fishBody(u, v, 0.03, 0.3, 0.32, 0.2, 0.45);
+        const vv = v / 0.2;
+        const bands = [
+          [0.17 - 0.06 * vv * vv, 0.045],
+          [-0.03 + 0.05 * (1 - vv * vv), 0.05],
+          [-0.255, 0.03],
+        ];
+        let c = p.bodyC, k = 1;
+        for (const [bc, hw] of bands) {
+          const g = Math.abs(u - bc);
+          if (g < hw) { c = p.spotC; k = 2; break; }
+          if (g < hw + 0.022) { c = p.edgeC; k = 2; break; }
+        }
+        body(d, c, k);
+        const edge = (dd) => fin(dd, dd < 0.38 ? p.edgeC : p.bodyC);
+        edge(Math.min(ell(u, v, -0.37 + fl, 0, 0.13, 0.17), (-0.26 - u) * 12));
+        edge(tri(u, v, 0.14, -0.16, -0.06, -0.17, 0.02, -0.27));
+        edge(tri(u, v, -0.04, -0.17, -0.24, -0.1, -0.16, -0.26));
+        edge(tri(u, v, -0.06, 0.16, -0.24, 0.1, -0.17, 0.26));
+        edge(tri(u, v, 0.12, 0.13, 0.02, 0.15, 0.04, 0.25 + Math.sin(f.ph * 1.4) * 0.02));
+        fin(tri(u, v, 0.19, 0.03, 0.07, 0.12 + Math.sin(f.ph * 1.8) * 0.03, 0.12, 0.03), p.bodyC);
+      },
+    },
+    tang: {
+      name: '블루탱', icon: '<°))==<', L: 10, R: 0.6, speed: 2.1, vert: 0.35, phRate: 2.6,
+      variants: [{ body: '#3f7fff', spot: '#1f2c52', tail: '#ffcc33' }],
+      shape(f, u, v) {
+        const p = f.pal, fl = Math.sin(f.ph) * 0.035;
+        const ring = Math.abs(ell(u, v, -0.04, -0.04, 0.22, 0.11)) < 0.22 && v < 0.06;
+        body(ell(u, v, 0.03, 0, 0.3, 0.21), ring ? p.spotC : p.bodyC, ring ? 2 : 1);
+        fin(tri(u, v, -0.28, 0, -0.48 + fl, -0.17, -0.48 + fl, 0.17), p.tailC);
+        fin(tri(u, v, 0.18, -0.17, -0.26, -0.12, -0.08, -0.27), p.bodyC);
+        fin(tri(u, v, 0.08, 0.18, -0.26, 0.12, -0.1, 0.26), p.bodyC);
+      },
+    },
+    tetra: {
+      name: '네온테트라', icon: '-=°>  ×6', L: 6, R: 0.6, speed: 2.8, vert: 0.4, phRate: 5, school: 6,
+      variants: [{ body: '#9fb6e0', spot: '#19c9e8', belly: '#ff4e6a' }],
+      shape(f, u, v) {
+        const p = f.pal, fl = Math.sin(f.ph) * 0.04;
+        let c = p.bodyC, k = 1;
+        if (v > -0.06 && v < 0.02) { c = p.spotC; k = 2; } else if (v >= 0.02 && u < 0.08) { c = p.bellyC; k = 2; }
+        body(fishBody(u, v, 0.05, 0.4, 0.33, 0.15, 0.55), c, k);
+        fin(tri(u, v, -0.27, 0, -0.46 + fl, -0.15, -0.46 + fl, 0.15), p.bodyC);
+      },
+    },
+    betta: {
+      name: '베타', icon: '<{{{°>', L: 12, R: 0.7, speed: 1.4, vert: 0.3, phRate: 1.6,
+      variants: [{ body: '#ff4f8f', spot: '#ffb0d0' }, { body: '#7a62ff', spot: '#7fd6ff' }, { body: '#ff5a46', spot: '#ffd75e' }],
+      shape(f, u, v) {
+        const p = f.pal;
+        body(fishBody(u, v, 0.18, 0.24, 0.28, 0.09, 0.35), p.bodyC);
+        if (u < -0.05 && u > -0.7) {
+          const s = -0.05 - u;
+          const edge = -0.58 + Math.sin(v * 18 + f.ph * 1.8) * 0.04;
+          const half = 0.06 + s * 0.85 + Math.sin(f.ph + s * 6) * 0.03;
+          let d = Math.min(1 - Math.abs(v - Math.sin(f.ph * 0.8 + s * 4) * 0.12 * s) / half, (u - edge) * 8);
+          if (d > 0) d *= 0.6 + 0.4 * Math.sin(Math.atan2(v, s + 0.05) * 14);
+          fin(d, d > 0.45 ? p.spotC : p.bodyC);
+        }
+        const w = Math.sin(f.ph * 0.9) * 0.03;
+        fin(tri(u, v, 0.18, -0.07, -0.1, -0.07, -0.25 + w, -0.34), p.bodyC);
+        fin(tri(u, v, 0.18, 0.07, -0.1, 0.06, -0.22 + w, 0.4), p.bodyC);
+      },
+    },
+    puffer: {
+      name: '복어', icon: '<(°o°)', L: 9, R: 0.64, speed: 1.4, vert: 0.35, phRate: 3,
+      variants: [{ body: '#ffcc33', spot: '#8c7430', belly: '#fff1b8', spike: '#9aa8bc' }],
+      shape(f, u, v) {
+        const p = f.pal, pf = f.puff, r = 0.25 * (1 + 0.45 * pf), fl = Math.sin(f.ph) * 0.04;
+        const d = ell(u, v, 0, 0, r * 1.12, r);
+        let c = v > r * 0.3 ? p.bellyC : p.bodyC, k = 1;
+        if (v < r * 0.2 && vnoise(u * 18, v * 18, f.seed) > 0.68) { c = p.spotC; k = 2; }
+        body(d, c, k);
+        if (pf > 0.2 && d < 0 && d > -0.3 * pf && Math.cos(Math.atan2(v, u) * 14) > 0.82) body(0.35, p.spikeC, 2);
+        const tx = -r * 1.08;
+        fin(tri(u, v, tx + 0.02, 0, tx - 0.17 + fl, -0.1, tx - 0.17 + fl, 0.1), p.bodyC);
+      },
+    },
+    shark: {
+      name: '상어', icon: '___/\\__>', L: 44, R: 0.62, speed: 3, vert: 0.2, phRate: 1.4, max: 2, zMax: 0.3,
+      variants: [{ body: '#7f93b8', belly: '#eef2f8', spot: '#46557a' }],
+      shape(f, u, v) {
+        const p = f.pal, fl = Math.sin(f.ph) * 0.03, cx = 0.06;
+        let ry, vc;
+        if (u >= cx) { const x = (u - cx) / 0.44; ry = x > 1 ? 0 : 0.105 * (1 - Math.pow(x, 1.8)); vc = -0.018 * x; }
+        else { const x = (cx - u) / 0.42; ry = x > 1 ? 0 : 0.105 * (1 - 0.85 * Math.pow(x, 1.2)); vc = -0.01 * x; }
+        const d = ry > 0 ? 1 - Math.abs(v - vc) / ry : -1;
+        let c = v > vc + ry * 0.15 ? p.bellyC : p.bodyC, k = 1;
+        if (u > 0.16 && u < 0.25 && ((u - 0.16) * 100) % 2.4 < 0.7 && Math.abs(v - vc) < ry * 0.55) { c = p.spotC; k = 2; }
+        body(d, c, k);
+        fin(tri(u, v, 0.12, -0.08, -0.06, -0.09, -0.01, -0.28), p.bodyC);
+        fin(tri(u, v, -0.32, -0.02, -0.38, 0.02, -0.56 + fl, -0.25), p.bodyC);
+        fin(tri(u, v, -0.34, 0.01, -0.39, 0.02, -0.47 + fl, 0.14), p.bodyC);
+        fin(tri(u, v, 0.16, 0.06, 0.04, 0.07, -0.04, 0.24), p.bodyC);
+      },
+    },
+  };
+  const ORDER = ['gold', 'koi', 'angel', 'clown', 'tang', 'tetra', 'betta', 'puffer', 'shark'];
+  const MAX_FISH = 90;
+
+  // ---------- state ----------
+  let W = 0, H = 0, DPR = 1, C = 9, cols = 0, rows = 0;
+  let dens, cls, colr, shade, zb, light, caus, glowImg;
+  let fish = [], food = [], bubbles = [], ripples = [], motes = [];
+  let rays = [];
+  let floorTop, sandTop, vents = [], surfaceY = 0, floorY = 0, cornerX = 0;
+  let paused = false, fed = 0, t = 0, zoneT = 0, schoolSeq = 1;
+  const glow = document.createElement('canvas'), gctx = glow.getContext('2d');
+
+  // ground height at x (pixels)
+  function groundY(x) {
+    if (mode === 'day') {
+      return x < cornerX ? floorY + (1 - x / cornerX) * H * 0.07 : floorY + (x - cornerX) / (W - cornerX) * H * 0.09;
+    }
+    return floorTop[clamp(Math.floor(x / C), 0, cols - 1)] * C;
+  }
+
+  // ---------- fish ----------
+  class Fish {
+    constructor(kind, x, y, dir, school, z) {
+      const sp = SPECIES[kind];
+      this.kind = kind; this.sp = sp;
+      this.seed = Math.floor(Math.random() * 1e6);
+      this.scale = rand(0.85, 1.15);
+      const v = pick(sp.variants);
+      this.pal = { amt: v.amt ?? 0.6 };
+      for (const key in v) if (typeof v[key] === 'string') this.pal[key + 'C'] = ci(v[key]);
+      this.ph = rand(0, 10); this.puff = 0; this.boost = 0; this.dash = 0; this.dashDir = 1;
+      this.school = school || 0;
+      this.z = Math.min(sp.zMax ?? 1, z ?? Math.pow(Math.random(), 0.8));   // 0 near … 1 far
+      this.face = dir; this.faceS = dir; this.tilt = 0;
+      this.x = x; this.y = y;
+      this.vx = dir * this.pxSpeed(); this.vy = 0;
+      this.born = t;
+    }
+    get depthScale() { return 1.2 - 0.72 * this.z; }
+    get L() { return this.sp.L * C * this.scale * this.depthScale; }
+    pxSpeed() { return this.sp.speed * C * (0.75 + 0.25 * this.scale) * this.depthScale; }
+    update(dt) {
+      const sp = this.sp, L = this.L, spd = this.pxSpeed();
+      const ws_ = this.school ? this.school * 977 : this.seed;
+      const a = (vnoise(t * 0.06, 0, ws_) * 2 - 1) * Math.PI * 1.8;
+      let dvx = Math.cos(a) * spd, dvy = Math.sin(a) * spd * sp.vert;
+      const mx = L * 0.6, settle = t - this.born > 4 ? 1 : 0.4;
+      if (this.x < mx) dvx += spd * 2.2 * settle * (mx - this.x) / mx;
+      if (this.x > W - mx) dvx -= spd * 2.2 * settle * (this.x - (W - mx)) / mx;
+      const top = surfaceY + L * 0.35 + C, bot = groundY(this.x) - L * 0.4 - C * 2;
+      if (this.y < top) dvy += spd * 1.5 * Math.min(2, (top - this.y) / (L * 0.3 + C));
+      if (this.y > bot) dvy -= spd * 1.5 * Math.min(2, (this.y - bot) / (L * 0.3 + C));
+      if (this.school) {
+        let sx = 0, sy = 0, n = 0;
+        for (const o of fish) if (o.school === this.school && o !== this) { sx += o.x; sy += o.y; n++; }
+        if (n) { dvx += (sx / n - this.x) * 0.6; dvy += (sy / n - this.y) * 0.6; }
+      }
+      for (const o of fish) {
+        if (o === this || Math.abs(o.z - this.z) > 0.2) continue;
+        const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy), r = (L + o.L) * 0.42;
+        if (d < r && d > 0.01) { dvx += dx / d * spd * (1 - d / r) * 1.2; dvy += dy / d * spd * (1 - d / r) * 1.2; }
+      }
+      let chasing = false;
+      if (food.length) {
+        const mxp = this.x + Math.cos(this.tilt) * Math.sign(this.faceS) * L * 0.4, myp = this.y + Math.sin(this.tilt) * L * 0.4;
+        let best = null, bd = Infinity;
+        for (const p of food) { const d = Math.hypot(p.x - mxp, p.y - myp); if (d < bd) { bd = d; best = p; } }
+        if (best && bd < Math.max(W, H) * 0.5) {
+          chasing = true;
+          dvx = (best.x - mxp) / bd * spd * 2; dvy = (best.y - myp) / bd * spd * 2;
+          this.z += (0.15 - this.z) * dt * 0.4;   // come forward to the food
+          this.boost = Math.min(1, this.boost + dt);
+          if (bd < L * 0.15 + C) { best.eaten = true; fed++; this.boost = 1; }
+        }
+      }
+      if (this.kind !== 'shark') {
+        for (const o of fish) {
+          if (o.kind !== 'shark' || Math.abs(o.z - this.z) > (o.dash > 0 ? 0.6 : 0.3)) continue;
+          const dx = this.x - o.x, dy = this.y - o.y, d = Math.hypot(dx, dy), r = o.L * (o.dash > 0 ? 1.3 : 0.75);
+          if (d < r && d > 0.01) {
+            dvx += dx / d * spd * 3 * (1 - d / r); dvy += dy / d * spd * 3 * (1 - d / r);
+            this.boost = Math.max(this.boost, 0.8);
+            if (this.kind === 'puffer') this.puff = 1;
+          }
+        }
+      }
+      // slow drift in depth: fish glide nearer and farther
+      if (!chasing) this.z = clamp(this.z + (vnoise(t * 0.04, 7, this.seed) - 0.5) * dt * 0.06, 0, sp.zMax ?? 1);
+      // shark dash: a sudden burst in one direction
+      if (this.dash > 0) {
+        this.dash -= dt;
+        const ease = Math.min(1, this.dash / 0.4);
+        dvx = this.dashDir * spd * 9 * ease; dvy *= 0.25;
+        this.boost = 1;
+        if ((this.dashDir > 0 && this.x > W - L * 0.4) || (this.dashDir < 0 && this.x < L * 0.4)) this.dash = 0;
+        if (Math.random() < dt * 30) spawnBubble(this.x - this.dashDir * L * 0.45, this.y + rand(-1, 1) * L * 0.05);
+      }
+      const acc = Math.min(1, dt * (this.dash > 0 ? 5 : chasing ? 2.4 : 1.1));
+      this.vx += (dvx * (1 + this.boost * 0.8) - this.vx) * acc;
+      this.vy += (dvy * (1 + this.boost * 0.8) - this.vy) * acc;
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      this.boost = Math.max(0, this.boost - dt * 0.4);
+      this.puff = Math.max(0, this.puff - dt * 0.18);
+      this.ph += dt * sp.phRate * (1 + this.boost * 1.2 + Math.abs(this.vx) / spd * 0.3);
+      if (this.vx > spd * 0.12) this.face = 1; else if (this.vx < -spd * 0.12) this.face = -1;
+      this.faceS += clamp(this.face - this.faceS, -dt * 3.2, dt * 3.2);
+      const tt = clamp(Math.atan2(this.vy, Math.abs(this.vx) + spd * 0.25), -0.6, 0.6) * 0.85;
+      this.tilt += (tt - this.tilt) * Math.min(1, dt * 3);
+    }
+    rasterize() {
+      const L = this.L, R = L * this.sp.R, z = this.z;
+      const fs = Math.abs(this.faceS) < 0.12 ? 0.12 * Math.sign(this.faceS || 1) : this.faceS;
+      const th = this.tilt * Math.sign(fs), cs = Math.cos(th), sn = Math.sin(th);
+      const c0 = clamp(Math.floor((this.x - R) / C), 0, cols - 1), c1 = clamp(Math.ceil((this.x + R) / C), 0, cols - 1);
+      const r0 = clamp(Math.floor((this.y - R) / C), 0, rows - 1), r1 = clamp(Math.ceil((this.y + R) / C), 0, rows - 1);
+      const shape = this.sp.shape, lim = this.sp.R;
+      for (let r = r0; r <= r1; r++) {
+        const dy = (r + 0.5) * C - this.y;
+        for (let c = c0; c <= c1; c++) {
+          const dx = (c + 0.5) * C - this.x;
+          const u = (dx * cs + dy * sn) / (L * fs), v = (-dx * sn + dy * cs) / L;
+          if (u > lim || u < -lim || v > lim || v < -lim) continue;
+          S.d = -9; S.k = 0;
+          shape(this, u, v);
+          const idx = r * cols + c, cur = dens[idx];
+          // nearer fish win the cell; halos only fill empty water
+          if ((S.d > 0 && (cur <= 0 || z < zb[idx])) || (cur <= 0 && S.d > cur)) {
+            dens[idx] = S.d; cls[idx] = S.k; colr[idx] = S.c; zb[idx] = z;
+            shade[idx] = clamp(0.55 - v * 3.2, 0, 1);
+          }
+        }
+      }
+    }
+  }
+
+  function spawn(kind, opts = {}) {
+    const sp = SPECIES[kind];
+    if (sp.max && fish.filter(f => f.kind === kind).length >= sp.max) return false;
+    const n = sp.school || sp.batch || 1;
+    if (fish.length + n > MAX_FISH) return false;
+    const dir = opts.dir ?? (Math.random() < 0.5 ? 1 : -1);
+    const L = sp.L * C;
+    const y = opts.y ?? rand(surfaceY + L + C, floorY - L - C);
+    const x = opts.x ?? (dir > 0 ? -L * 0.8 : W + L * 0.8);
+    const school = sp.school ? schoolSeq++ : 0;
+    const z0 = opts.z ?? Math.random();
+    for (let i = 0; i < n; i++) {
+      const z = sp.school ? z0 : clamp(z0 + rand(-0.3, 0.3), 0, 1);
+      const f = new Fish(kind, x - dir * i * L * rand(0.6, 1.2), y + rand(-1, 1) * L * 0.9, dir, school, z);
+      if (opts.x !== undefined) { f.born = t - 10; f.x = clamp(x + rand(-1, 1) * L * 2, L, W - L); }
+      fish.push(f);
+    }
+    return true;
+  }
+  function removeOne(kind) {
+    const sp = SPECIES[kind];
+    const i = fish.findIndex(f => f.kind === kind);
+    if (i < 0) return;
+    if (sp.school) { const s = fish[i].school; fish = fish.filter(f => f.school !== s); }
+    else fish.splice(i, 1);
+  }
+  function populate() {
+    fish = [];
+    const small = W < 640;
+    const start = mode === 'day'
+      ? Array(small ? 4 : 8).fill('gold')
+      : (small ? ['gold', 'clown', 'tetra'] : ['gold', 'gold', 'koi', 'angel', 'clown', 'tang', 'tetra', 'betta']);
+    for (const k of start) spawn(k, { x: rand(0, W), y: rand(surfaceY + C * 12, floorY - C * 10), z: Math.random() });
+  }
+
+  // ---------- scene ----------
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    C = clamp(Math.round(Math.min(W, H * 1.6) / 140), 7, 12);
+    cols = Math.ceil(W / C); rows = Math.ceil(H / C);
+    const n = cols * rows;
+    dens = new Float32Array(n); cls = new Uint8Array(n); colr = new Uint8Array(n); shade = new Float32Array(n); zb = new Float32Array(n);
+    light = new Float32Array(n); caus = new Float32Array(n);
+    glow.width = cols; glow.height = rows;
+    glowImg = gctx.createImageData(cols, rows);
+    buildScene();
+  }
+
+  function buildScene() {
+    surfaceY = 7 * C;
+    cornerX = W * 0.42;
+    const base = rows - 4;
+    sandTop = new Int16Array(cols); floorTop = new Int16Array(cols);
+    const rocks = [];
+    for (let i = 0; i < Math.max(2, Math.round(cols / 60)); i++) rocks.push({ c: rand(0.05, 0.95) * cols, w: rand(5, 12), h: rand(3, 6) });
+    for (let c = 0; c < cols; c++) {
+      sandTop[c] = base - Math.round(vnoise(c * 0.05, 5, 11) * 3);
+      let rh = 0;
+      for (const rk of rocks) { const x = (c - rk.c) / rk.w; if (Math.abs(x) < 1) rh = Math.max(rh, Math.round(rk.h * Math.sqrt(1 - x * x))); }
+      floorTop[c] = sandTop[c] - rh;
+    }
+    floorY = mode === 'day' ? H * 0.76 : (base - 3) * C;
+
+    rays = [];
+    const nRay = Math.max(4, Math.round(W / 220));
+    for (let i = 0; i < nRay; i++) rays.push({ x: (i + rand(0.2, 0.8)) / nRay * W * 1.15, w: rand(0.018, 0.05) * W, ph: rand(0, 10), sp: rand(0.15, 0.4), amp: rand(0.6, 1) });
+
+    vents = [];
+    for (let i = 0; i < 3; i++) vents.push(rand(0.1, 0.9) * W);
+    motes = [];
+    for (let i = 0; i < Math.round(cols * rows / 40); i++) motes.push({ x: rand(0, W), y: rand(surfaceY, floorY), vx: rand(-0.15, 0.15) * C, vy: rand(-0.12, 0.12) * C, ph: rand(0, 6) });
+  }
+
+  function spawnBubble(x, y) {
+    bubbles.push({ x, y, vy: rand(C * 1.6, C * 3.6), ph: rand(0, 6), ch: Math.random() < 0.7 ? 'o' : (Math.random() < 0.5 ? '°' : '.') });
+  }
+  function drop(x, y) {
+    for (const f of fish) {
+      if (f.kind === 'puffer' && Math.hypot(f.x - x, f.y - y) < f.L * 0.35) { f.puff = 1; f.boost = 1; ripples.push({ x, y, t: 0.6 }); return; }
+    }
+    // poke a shark and it bolts
+    let shark = null;
+    for (const f of fish) {
+      if (f.kind !== 'shark') continue;
+      if (Math.abs(f.x - x) < f.L * 0.5 && Math.abs(f.y - y) < f.L * 0.18 && (!shark || f.z < shark.z)) shark = f;
+    }
+    if (shark) {
+      let dir = shark.face;
+      if ((dir > 0 && shark.x > W * 0.7) || (dir < 0 && shark.x < W * 0.3)) dir = -dir;
+      shark.dash = 1.4; shark.dashDir = dir; shark.face = dir;
+      ripples.push({ x, y, t: 0.3 });
+      return;
+    }
+    for (let i = 0, n = 4 + Math.floor(Math.random() * 3); i < n; i++) food.push({ x: x + rand(-C * 4, C * 4), y: Math.max(surfaceY, y + rand(-C * 3, C * 3)), vy: rand(C * 0.8, C * 1.6), ph: rand(0, 6), age: 0 });
+    ripples.push({ x, y, t: 0 });
+  }
+
+  // ---------- lighting ----------
+  function computeLight() {
+    const data = glowImg.data, day = mode === 'day', [gr, gg, gb] = TH.glow;
+    const beamX = W * 0.46 + Math.sin(t * 0.07) * W * 0.015, slant = 0.42, bw = W * 0.17;
+    for (let r = 0; r < rows; r++) {
+      const y = (r + 0.5) * C;
+      const depth = clamp((y - surfaceY) / (floorY - surfaceY), 0, 1.3);
+      const above = y < surfaceY;
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) * C, i = r * cols + c;
+        const ax = x * 0.02, ay = y * 0.02;
+        const k = Math.abs(Math.sin(ax + t * 0.7) + Math.sin(ax * 0.7 - ay * 0.9 + t * 0.9) + Math.sin(ay * 1.1 + ax * 0.4 - t * 0.6)) / 3;
+        const cs = Math.pow(Math.max(0, 1 - k * 2.4), 2);
+        caus[i] = cs;
+        let L = 0;
+        if (!above) {
+          if (day) {
+            // one broad sunbeam, streaked along its length
+            const yy = y - surfaceY;
+            const across = (x - (beamX + yy * slant)) / (bw * (1 + depth * 0.7));
+            if (across > -1.3 && across < 1.3) {
+              const mask = Math.pow(Math.max(0, Math.cos(clamp(across, -1, 1) * Math.PI / 2)), 1.3);
+              const n1 = vnoise(across * 9 + 13, yy / (C * 11) - t * 0.16, 5) * 0.65 + vnoise(across * 21, yy / (C * 6) - t * 0.25, 8) * 0.35;
+              const streak = smooth(0.4, 0.62, n1);
+              L = mask * (0.06 + 0.9 * streak);
+            }
+            const g = groundY(x);
+            if (y > g) {
+              // dappled light pooling on the floor
+              const fx = x / (C * 3.2), fy = (y - g) / (C * 1.4);
+              const dap = smooth(0.52, 0.78, vnoise(fx + t * 0.05, fy - t * 0.04, 21) * 0.7 + cs * 0.4);
+              const pool = Math.exp(-Math.pow((x - (beamX + (g - surfaceY) * slant)) / (W * 0.32), 2));
+              L = Math.max(L * 0.6, dap * (0.35 + 0.75 * pool));
+            }
+          } else {
+            let ray = 0;
+            for (const R of rays) {
+              const cx = R.x + Math.sin(t * R.sp + R.ph) * W * 0.03 - (y - surfaceY) * 0.22;
+              const w = R.w * (1 + depth * 1.6), dx = (x - cx) / w;
+              if (dx > -3 && dx < 3) ray += Math.exp(-dx * dx) * R.amp * (0.65 + 0.35 * Math.sin(t * 0.9 + R.ph * 3));
+            }
+            L = ray * (1 - Math.min(1, depth) * 0.75) * (0.55 + 0.6 * cs) + (1 - Math.min(1, depth)) * 0.12;
+          }
+        }
+        light[i] = clamp(L, 0, 1.3);
+        const p = i * 4;
+        data[p] = gr; data[p + 1] = gg; data[p + 2] = gb;
+        data[p + 3] = above ? 0 : Math.min(255, light[i] * TH.glowA);
+      }
+    }
+    gctx.putImageData(glowImg, 0, 0);
+  }
+
+  // ---------- drawing helpers ----------
+  function tile(x, y, fill) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(x + 2, y + 1, C - 4, C - 2);
+    ctx.fillRect(x + 1, y + 2, C - 2, C - 4);
+  }
+  function glyph(ch, x, y, color, alpha) {
+    ctx.globalAlpha = alpha > 1 ? 1 : alpha < 0 ? 0 : alpha; ctx.fillStyle = color;
+    ctx.fillText(ch, x + C / 2, y + C / 2 + 0.5);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBackdrop() {
+    if (mode === 'day') {
+      // a pale stone room: two walls meeting in a corner, a floor, the water ceiling above
+      let g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#bfc9d4'); g.addColorStop(0.5, '#cbd3dc'); g.addColorStop(1, '#c2cbd5');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      g = ctx.createLinearGradient(cornerX, 0, W, 0);
+      g.addColorStop(0, '#d6dde5'); g.addColorStop(1, '#cdd5de');
+      ctx.fillStyle = g; ctx.fillRect(cornerX, 0, W - cornerX, H);
+      const fl = groundY(0), fr = groundY(W);
+      ctx.beginPath(); ctx.moveTo(0, fl); ctx.lineTo(cornerX, floorY); ctx.lineTo(W, fr); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+      g = ctx.createLinearGradient(0, floorY, 0, H);
+      g.addColorStop(0, '#b9c2cc'); g.addColorStop(1, '#a9b3be');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(110, 125, 145, 0.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cornerX + 0.5, surfaceY); ctx.lineTo(cornerX + 0.5, floorY);
+      ctx.moveTo(0, fl); ctx.lineTo(cornerX, floorY); ctx.lineTo(W, fr); ctx.stroke();
+      g = ctx.createLinearGradient(0, 0, 0, surfaceY);
+      g.addColorStop(0, '#f4f7fa'); g.addColorStop(1, '#dde5ec');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, surfaceY);
+    } else {
+      ctx.fillStyle = '#080c14'; ctx.fillRect(0, 0, W, H);
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(36, 72, 128, 0.30)'); g.addColorStop(0.5, 'rgba(16, 32, 62, 0.12)'); g.addColorStop(1, 'rgba(0, 0, 0, 0.4)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(glow, 0, 0, W, H);
+    ctx.restore();
+    ctx.strokeStyle = TH.grid; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let c = 0; c <= cols; c++) { const x = Math.round(c * C) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let r = 0; r <= rows; r++) { const y = Math.round(r * C) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+
+  function drawSurface() {
+    const day = mode === 'day', sr = Math.round(surfaceY / C);
+    for (let c = 0; c < cols; c++) {
+      for (let k = 0; k < (day ? 3 : 1); k++) {
+        const w = Math.sin(c * 0.3 + t * 1.2 + k * 1.7) * 0.7 + Math.sin(c * 0.11 - t * 0.7 + k) * 0.5;
+        const r = sr - 1 - k * 2 + Math.round(w);
+        const i = clamp(r + 2, 0, rows - 1) * cols + c;
+        const sparkle = caus[i];
+        const ch = w > 0.35 ? '-' : w < -0.35 ? '~' : '≈';
+        if (day) {
+          if (sparkle > 0.25) tile(c * C, r * C, `rgba(255,255,255,${(sparkle * 0.7).toFixed(2)})`);
+          glyph(ch, c * C, r * C, sparkle > 0.4 ? '#ffffff' : '#9fb0c2', 0.45 + sparkle * 0.5 - k * 0.1);
+        } else {
+          glyph(ch, c * C, r * C, TH.surf, 0.45 + 0.3 * Math.sin(c * 0.5 + t) + sparkle * 0.4);
+        }
+      }
+    }
+  }
+
+  function drawRayTexture() {
+    const tq = Math.floor(t * 2), day = mode === 'day';
+    for (let r = Math.round(surfaceY / C) + 1; r < rows - 2; r++) {
+      for (let c = 0; c < cols; c++) {
+        const L = light[r * cols + c];
+        if (L < 0.5) continue;
+        if (hash(c, r, tq) < (day ? 0.05 : 0.035)) glyph(day ? '\\' : '/', c * C, r * C, day ? '#ffffff' : '#cfe8ff', (L - 0.45) * (day ? 0.8 : 0.35));
+      }
+    }
+    for (const m of motes) {
+      const c = Math.floor(m.x / C), r = Math.floor(m.y / C);
+      if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+      const L = light[r * cols + c], tw = 0.55 + 0.45 * Math.sin(t * 2.4 + m.ph);
+      if (day) glyph(L > 0.5 ? '·' : '.', c * C, r * C, L > 0.3 ? '#ffffff' : '#8a9aae', (0.25 + L * 0.8) * tw);
+      else if (L > 0.12) glyph(L > 0.6 ? '·' : '.', c * C, r * C, TH.mote, L * tw);
+    }
+  }
+
+  function drawFloor() {
+    if (mode === 'day') {
+      const tq = Math.floor(t * 1.5);
+      for (let c = 0; c < cols; c++) {
+        const g = Math.floor(groundY((c + 0.5) * C) / C);
+        for (let r = g; r < rows; r++) {
+          const i = r * cols + c, L = light[i], x = c * C, y = r * C;
+          if (r === g) { glyph('_', x, y, '#8a98a8', 0.5); continue; }
+          if (L > 0.45) {
+            tile(x, y, `rgba(255,252,240,${Math.min(0.75, (L - 0.35) * 0.9).toFixed(2)})`);
+            if (hash(c, r, tq) < 0.3) glyph(L > 0.8 ? 'o' : '°', x, y, '#ffffff', 0.7);
+          } else if (hash(c, r, 3) < 0.18) glyph('.', x, y, '#8d99a8', 0.35);
+        }
+      }
+      return;
+    }
+    for (let c = 0; c < cols; c++) {
+      for (let r = floorTop[c]; r < rows; r++) {
+        const x = c * C, y = r * C, h = hash(c, r, 7), i = r * cols + c;
+        const lit = caus[i] * 0.9 + light[i] * 0.4;
+        if (r < sandTop[c]) {
+          tile(x, y, 'rgba(40, 48, 64, 0.95)');
+          glyph("#%&8@"[Math.floor(h * 5)], x, y, lit > 0.35 ? '#c8d6f0' : '#7d8aa8', 0.6 + lit * 0.5);
+        } else if (r === sandTop[c]) {
+          tile(x, y, 'rgba(60, 50, 30, 0.9)');
+          if (lit > 0.2) { ctx.fillStyle = `rgba(255,236,190,${(lit * 0.22).toFixed(2)})`; ctx.fillRect(x + 1, y + 1, C - 2, C - 2); }
+          glyph(lit > 0.45 ? '=' : (h < 0.5 ? '_' : (h < 0.8 ? '~' : '.')), x, y, lit > 0.3 ? '#ffe9b0' : '#d8b878', 0.7 + lit * 0.5);
+        } else {
+          const depth = r - sandTop[c];
+          if (h < 0.65 || (lit > 0.4 && depth < 2)) glyph(lit > 0.4 && depth < 2 ? '+' : ".,:;'`"[Math.floor(h * 9) % 6], x, y, lit > 0.4 ? '#ffe2a0' : '#b0946a', Math.max(0.15, 0.6 - depth * 0.12) + lit * 0.4);
+        }
+      }
+    }
+  }
+
+  function drawFish() {
+    dens.fill(-9); cls.fill(0);
+    for (const f of fish) f.rasterize();
+    const tq = Math.floor(t * 3), day = mode === 'day';
+    for (let i = 0, n = cols * rows; i < n; i++) {
+      const d0 = dens[i];
+      if (d0 <= -0.5) continue;
+      const c = i % cols, r = (i - c) / cols, x = c * C, y = r * C;
+      const h1 = hash(c, r, tq), h2 = hash(c + 91, r + 7, tq + 3);
+      if (d0 <= 0) {
+        if (h1 < (0.5 + d0) * 0.05) glyph(HALO[Math.floor(h2 * HALO.length)], x, y, TH.halo, 0.3 + (0.5 + d0) * 0.4);
+        continue;
+      }
+      const k = cls[i], L = light[i], sh = shade[i], q = Math.round(zb[i] * 4), ix = colr[i];
+      const de = clamp(d0 + (h2 - 0.5) * 0.1, 0.05, 1);
+      const ch = RAMP[clamp(Math.floor(de * (RAMP.length - 1)) + 1, 1, RAMP.length - 1)];
+      const gcol = L > 0.55 ? brightCol(ix, q) : glyphCol(ix, q);
+      if (k === 3) {
+        if (de > 0.26 || h1 > 0.45) tile(x, y, finTile(ix, q));
+        glyph(ch, x, y, gcol, 0.6 + de * 0.4 + L * 0.2 - q * 0.06);
+      } else {
+        tile(x, y, tileCol(ix, q));
+        const lift = sh * (day ? 0.1 : 0.18) + L * 0.2;
+        if (lift > 0.02) { ctx.fillStyle = `rgba(255,252,245,${lift.toFixed(2)})`; ctx.fillRect(x + 1, y + 1, C - 2, C - 2); }
+        if (sh < 0.4) { ctx.fillStyle = TH.dark + ((0.4 - sh) * (day ? 0.45 : 0.7)).toFixed(2) + ')'; ctx.fillRect(x + 1, y + 1, C - 2, C - 2); }
+        if (TH.shadow) { ctx.fillStyle = TH.shadow; ctx.fillRect(x + 2, y + C - 1, C - 4, 1); }
+        else { ctx.fillStyle = TH.tileHi; ctx.fillRect(x + 2, y + 1, C - 4, 1); }
+        glyph(ch, x, y, gcol, 0.85 + de * 0.15 - q * 0.05);
+      }
+    }
+  }
+
+  function render() {
+    computeLight();
+    drawBackdrop();
+    ctx.font = `700 ${Math.max(7, Math.round(C * 0.78))}px "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    drawSurface();
+    if (mode === 'day') drawFloor();
+    drawRayTexture();
+
+    for (const rp of ripples) {
+      const rad = rp.t * C * 14, life = 1 - rp.t / 1.6;
+      if (life <= 0) continue;
+      const steps = Math.max(12, Math.floor(rad / C * 6)), seen = new Set();
+      for (let i = 0; i < steps; i++) {
+        const a = i / steps * Math.PI * 2;
+        const c = Math.floor((rp.x + Math.cos(a) * rad) / C), r = Math.floor((rp.y + Math.sin(a) * rad * 0.6) / C);
+        const key = c * 9999 + r; if (seen.has(key)) continue; seen.add(key);
+        if (hash(c, r, Math.floor(t * 10)) < 0.25) continue;
+        glyph(Math.abs(Math.cos(a)) > 0.7 ? '|' : (Math.abs(Math.sin(a)) > 0.7 ? '~' : '·'), c * C, r * C, TH.ripple, life * 0.6);
+      }
+    }
+    for (const b of bubbles) glyph(b.ch, Math.floor(b.x / C) * C, Math.floor(b.y / C) * C, TH.bubble, 0.6);
+
+    drawFish();
+
+    for (const p of food) {
+      const c = Math.floor((p.x + Math.sin(p.ph) * C * 0.5) / C), r = Math.floor(p.y / C);
+      const fade = p.age > 18 ? Math.max(0, 1 - (p.age - 18) / 4) : 1;
+      ctx.globalAlpha = fade; tile(c * C, r * C, TH.food[0]); ctx.globalAlpha = 1;
+      glyph(hash(c, r, Math.floor(t * 4)) < 0.5 ? '*' : '+', c * C, r * C, TH.food[1], fade);
+    }
+    if (mode === 'night') drawFloor();
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) {
+      t += dt; zoneT += dt;
+      for (const f of fish) f.update(dt);
+      for (const p of food) {
+        const restY = groundY(p.x) - C * 0.5;
+        if (p.y < restY) { p.y = Math.min(restY, p.y + p.vy * dt); p.ph += dt * 2; } else p.age += dt * 3;
+        p.age += dt;
+      }
+      food = food.filter(p => !p.eaten && p.age < 22);
+      for (const b of bubbles) { b.y -= b.vy * dt; b.x += Math.sin(t * 2 + b.ph) * C * 0.4 * dt; }
+      bubbles = bubbles.filter(b => b.y > surfaceY + C);
+      if (Math.random() < dt * (mode === 'day' ? 1.2 : 2.4)) { const vx = pick(vents) + rand(-C, C); spawnBubble(vx, groundY(vx)); }
+      for (const m of motes) {
+        m.x += (m.vx + Math.sin(t * 0.4 + m.ph) * C * 0.1) * dt; m.y += m.vy * dt;
+        if (m.x < 0) m.x += W; if (m.x > W) m.x -= W;
+        if (m.y < surfaceY) m.y = floorY; if (m.y > floorY) m.y = surfaceY;
+      }
+      for (const rp of ripples) rp.t += dt;
+      ripples = ripples.filter(r => r.t < 1.6);
+      for (const f of fish) if (f.x < -f.L * 2 || f.x > W + f.L * 2) { f.x = clamp(f.x, -f.L, W + f.L); f.born = t - 10; }
+    }
+    render();
+    updateStats();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- HUD & menu ----------
+  let lastCount = -1;
+  function updateStats() {
+    if (fish.length === lastCount) return;
+    lastCount = fish.length;
+    refreshMenu();
+  }
+
+  const list = document.getElementById('list');
+  const rowEls = {};
+  ORDER.forEach((k, i) => {
+    const sp = SPECIES[k];
+    const li = document.createElement('li');
+    const add = document.createElement('button');
+    add.className = 'add'; add.title = `${sp.name} 넣기 (${i + 1})`;
+    const code = document.createElement('code'); code.textContent = sp.icon;
+    const name = document.createElement('span'); name.textContent = sp.name;
+    const cnt = document.createElement('em'); cnt.textContent = '0';
+    add.append(code, name, cnt);
+    add.addEventListener('click', () => spawn(k));
+    const rm = document.createElement('button');
+    rm.className = 'rm'; rm.textContent = '−'; rm.setAttribute('aria-label', `${sp.name} 빼기`);
+    rm.addEventListener('click', () => removeOne(k));
+    li.append(add, rm);
+    list.append(li);
+    rowEls[k] = { cnt, rm };
+  });
+  function refreshMenu() {
+    for (const k of ORDER) {
+      const n = fish.filter(f => f.kind === k).length;
+      rowEls[k].cnt.textContent = n;
+      rowEls[k].rm.disabled = n === 0;
+    }
+  }
+
+  const menuBtn = document.getElementById('menuBtn'), menu = document.getElementById('menu');
+  const mDay = document.getElementById('mDay'), mNight = document.getElementById('mNight');
+  function syncSwitch() {
+    mDay.checked = mode === 'day'; mNight.checked = mode === 'night';
+  }
+  function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); if (open) refreshMenu(); }
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); setMenu(menu.hidden); });
+  menu.addEventListener('pointerdown', e => e.stopPropagation());
+  document.getElementById('bClear').addEventListener('click', () => { fish = []; });
+  document.getElementById('bReset').addEventListener('click', () => { populate(); food = []; });
+
+  function applyMode(m) {
+    mode = m; TH = THEMES[m]; cache = new Map();
+    document.body.dataset.mode = m;
+    syncSwitch();
+    try { localStorage.setItem('koi-mode', m); } catch (e) {}
+    buildScene();
+    for (const f of fish) f.y = clamp(f.y, surfaceY + f.L * 0.4, floorY - f.L * 0.4);
+  }
+  for (const r of [mDay, mNight]) r.addEventListener('change', () => { if (r.checked && r.value !== mode) applyMode(r.value); });
+
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!menu.hidden) { setMenu(false); return; }
+    drop(e.clientX, e.clientY);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement && (e.key === ' ' || e.key.startsWith('Arrow'))) return;   // radios handle these
+    if (e.key === 'Escape') setMenu(false);
+    else if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+    else if (e.key === 't' || e.key === 'T') applyMode(mode === 'day' ? 'night' : 'day');
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    } else if (/^[1-9]$/.test(e.key)) spawn(ORDER[+e.key - 1]);
+  });
+  window.addEventListener('resize', () => {
+    resize();
+    for (const f of fish) { f.x = clamp(f.x, 0, W); f.y = clamp(f.y, surfaceY, floorY); }
+  });
+
+  // ---------- go ----------
+  document.body.dataset.mode = mode;
+  syncSwitch();
+  resize();
+  populate();
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
