@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>몰래 이력서</title>
+<meta name="claude:search" content="사무실 내 자리에 앉은 1인칭 시점으로, 팀원·팀장·본부장·대표의 눈을 피해 노트북에 몰래 이력서를 쓰는 눈치 게임. 누르고 있는 동안만 이력서가 써지고, 누군가 정면으로 쳐다볼 때 이력서가 떠 있으면 눈이 마주쳐 게임 오버. 흰 바탕에 검정 외곽선, 회색 노트북, 민트색 두부 손이 나오는 미니멀 라인 일러스트 스타일의 무궁화 꽃이 피었습니다 류 게임. 엑셀 하는 척하면 차는 성실도 게이지로 아메리카노, 이어폰, 간식, 회의 소집, 대표 외근, 사내 방송 버프를 얻어요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 무표정한 직장 개그 — 담백한 문장, 과장 없는 긴장감
+   IDEA: 내 자리에서 바라본 1인칭 사무실 — 눈앞의 노트북과 민트색 두부 손, 그 너머 사람들
+   PICTURE: 무채색 라인 일러스트(검정 외곽선, 흰 셔츠, 회색 노트북), 쳐다보면 정면으로 눈이 마주침
+   COLOUR and TYPE: 오프화이트·흰색·회색·검정 위에 민트 하나만 포인트 / IBM Plex Sans KR
+   LAYOUT: 상단 HUD, 화면 대부분을 차지하는 1인칭 장면(노트북 포함), 아래 꾹 누르기 버튼, 인물 소개 */
+:root{color-scheme:light;--bg:#f7f7f6;--ink:#222;--mut:#8a8a8a;--wh:#fff;--gy:#d9d9d9;--ln:#e3e3e1;--ac:#8fd0c0;--ac2:#e2f3ee;--red:#e2574c;--yel:#ffe9a6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px);max-width:1180px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+h1{font-weight:600;font-size:clamp(28px,3.6vw,36px);line-height:1.1;margin:0;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:10px 0 0;max-width:60ch}
+.btn{font:inherit;font-weight:500;font-size:14px;color:var(--ink);background:transparent;border:2px solid var(--ink);border-radius:99px;min-height:44px;padding:0 18px;cursor:pointer}
+.btn:active{background:#ececea}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.hud{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:24px auto 10px;width:var(--sw)}
+.clk{font-weight:700;font-size:30px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{flex:1 1 240px;display:grid;gap:6px}
+.prog .lb{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+.prog .lb b{color:var(--ink);font-weight:700}
+.bar{height:8px;border-radius:99px;background:var(--ln);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:99px;transition:width .1s}
+.st{font-weight:500;font-size:14px;padding:6px 16px;border:2px solid var(--ink);border-radius:99px;background:transparent;white-space:nowrap}
+.st.warn{background:var(--yel)}.st.look{background:var(--red);border-color:var(--red);color:#fff}
+:root{--sw:min(100%,calc((100svh - 300px)*1.6),1080px)}
+.stage{position:relative;width:var(--sw);margin:0 auto;aspect-ratio:16/10;container-type:inline-size;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:18px}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 0 transparent;transition:box-shadow .15s;z-index:2}
+.stage.warn::after{box-shadow:inset 0 0 40px 0 #ffd76a88}
+.stage.eye::after{box-shadow:inset 0 0 70px 6px #e2574caa}
+.stage.hit{animation:hit .45s}
+@keyframes hit{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-3px)}}
+#scene text{stroke:none;font-family:"IBM Plex Sans KR",sans-serif}
+.p .front,.p.look .back{display:none}.tjseat .cbB,.tjseat:has(>.p.look) .cbF{display:none}.tjseat:has(>.p.look) .cbB{display:inline}.p.look .front{display:inline}
+.bob{transform-box:fill-box;transform-origin:50% 100%}
+.walking .bob{animation:bob .45s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.p.warn .bob{animation:jig .2s linear infinite}
+@keyframes jig{25%{transform:rotate(-2.5deg)}75%{transform:rotate(2.5deg)}}
+.p.stare .bob{animation:stare .5s ease-out forwards}
+@keyframes stare{to{transform:scale(1.15)}}
+.jig{animation:djig .12s linear infinite}
+@keyframes djig{50%{transform:translateX(1.5px)}}
+.bub{opacity:0;transition:opacity .1s}.bub.on{opacity:1}
+.bub text{font-size:17px;font-weight:700;fill:var(--ink)}
+.me .f,.me .sw{display:none}
+.me.m-idle .f-idle,.me.m-happy .f-happy,.me.m-sad .f-sad{display:inline}
+/* 눈앞의 내 노트북 */
+.lap{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:50%;height:36%;display:flex;flex-direction:column;z-index:1;font-size:1.12cqw}
+.lid{flex:1;min-height:0;display:flex;background:var(--gy);border:2.5px solid var(--ink);border-bottom:0;border-radius:1.4cqw 1.4cqw 0 0;padding:.9cqw .9cqw .7cqw}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--wh);border:2px solid var(--ink);border-radius:.6cqw;overflow:hidden}
+.tb{display:flex;align-items:center;gap:.6em;padding:.4em .8em;border-bottom:1px solid var(--ln);font-size:.92em;font-weight:500;color:#555;white-space:nowrap;overflow:hidden}
+.tb i{flex:none;width:.8em;height:.8em;border-radius:99px;background:#bdbdbd}
+.doc .tb i{background:var(--ac)}
+.xl .dv,.doc .xv{display:none}
+.dv{flex:1;overflow:hidden;padding:.6em 1em;line-height:1.55}
+.dv pre{margin:0;font:inherit;white-space:pre-wrap;word-break:keep-all}
+.dv pre::after{content:"";display:inline-block;width:2px;height:1.1em;vertical-align:-.2em;background:var(--ink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.xv{flex:1;overflow:hidden}
+.xv table{border-collapse:collapse;width:100%;font-size:.9em;font-variant-numeric:tabular-nums}
+.xv td{border:1px solid #e4e4e4;padding:.1em .5em;text-align:right;white-space:nowrap}
+.xv tr:first-child td,.xv td:first-child{background:#f2f2f2;color:#888;text-align:center}
+.deck{position:relative;height:16%;margin:0 -7%;background:#ececec;border:2.5px solid var(--ink);border-radius:.4cqw .4cqw 1cqw 1cqw}
+.deck::before{content:"";position:absolute;left:12%;right:12%;top:22%;height:30%;border-radius:.4cqw;background:repeating-linear-gradient(90deg,#d6d6d6 0 6%,transparent 6% 7.5%)}
+.paw{position:absolute;bottom:-1.4cqw;width:9cqw;height:5.4cqw;background:var(--ac);border:2.5px solid var(--ink);border-radius:50% 50% 30% 30%;transition:transform .08s}
+.paw.l{left:14%}.paw.r{right:14%}
+.paw::after{content:"";position:absolute;left:28%;right:28%;top:22%;height:2px;border-radius:2px;background:#fff9;box-shadow:0 .6cqw 0 #fff6}
+.lap.typing .paw.l{animation:tapl .14s linear infinite}
+.lap.typing .paw.r{animation:tapl .14s linear infinite reverse}
+@keyframes tapl{50%{transform:translateY(-.6cqw)}}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:#f7f7f6e6;padding:16px;z-index:3}
+.ov[hidden],.ov .who[hidden]{display:none}
+.card0{max-width:420px;text-align:center;padding:8px}
+.ava{width:120px;height:108px;display:block;margin:0 auto 10px}
+.who{display:inline-block;color:var(--red);padding:0;font-weight:600;font-size:14px;margin-bottom:6px}
+.card0 h2{font-size:clamp(22px,3vw,28px);font-weight:600;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+.card0 p{margin:0 0 20px;color:#555;font-size:15px}
+.go{font-size:16px;font-weight:600;background:var(--ink);color:#fff;min-height:48px;padding:0 30px}.go:active{background:#444}
+.hold{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:min(100%,560px);margin:20px auto 0;min-height:64px;border:2.5px solid var(--ink);border-radius:99px;background:var(--ac);color:var(--ink);font:600 clamp(17px,2.2vw,19px) "IBM Plex Sans KR",sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .08s}
+.hold.on{transform:scale(.98);background:#a9dccf}
+.hold small{font-weight:400;font-size:12px;color:#3d5a53}
+h3{font-size:18px;font-weight:600;margin:64px 0 18px;padding-top:24px;border-top:1px solid var(--ln)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:28px 24px}
+.card{display:grid;grid-template-columns:64px 1fr;gap:2px 14px;align-items:start}
+.card svg{width:64px;height:60px;grid-row:span 3}
+.card b{font-size:16px;font-weight:600;line-height:1.3}
+.sig{justify-self:start;font-size:13px;color:var(--ink)}
+.card p{margin:4px 0 0;color:var(--mut);font-size:14px;line-height:1.55}
+.rules{color:var(--mut);font-size:13px;margin:36px 0 0;padding-left:1.2em}
+.prog .lb{justify-content:flex-start;align-items:baseline;gap:12px}
+.pct{font-size:40px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink);min-width:2.6em}
+.bar{position:relative;height:12px}
+.bar .tk{position:absolute;top:0;bottom:0;width:2px;background:var(--bg)}
+.buffs{width:var(--sw);margin:16px auto 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center}
+.gl{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px;font-weight:600}
+.gl small{font-weight:400;color:var(--mut);font-size:12px}
+.gb{height:8px;border-radius:99px;background:var(--ln);overflow:hidden;margin-top:8px}
+.gb i{display:block;height:100%;width:0;background:var(--ac);border-radius:99px}
+.slots{display:flex;gap:8px}
+.slot{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 12px 4px 6px;border:2px solid var(--ink);border-radius:99px;background:var(--wh);font:inherit;font-size:13px;font-weight:600;line-height:1.25;cursor:pointer;color:var(--ink);text-align:left}
+.slot svg{width:38px;height:38px;flex:none}
+.slot small{display:block;font-weight:400;font-size:11px;color:var(--mut)}
+.slot kbd{font:500 11px "IBM Plex Sans KR",sans-serif;color:var(--mut);border:1px solid var(--ln);border-radius:4px;padding:0 5px}
+.slot:disabled{border:2px dashed #cfcfcf;color:#b0b0b0;cursor:default;background:transparent;padding:4px 18px;justify-content:center;min-width:96px}
+.slot.new{animation:pop .45s}
+@keyframes pop{40%{transform:scale(1.08)}}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:30px}
+.act:empty::before{content:"사용 중인 버프·디버프 없음";font-size:12px;color:#b0b0b0;line-height:30px}
+.act span{display:inline-flex;align-items:center;gap:6px;background:var(--wh);border:2px solid var(--ink);border-radius:99px;padding:2px 12px 2px 4px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.act svg{width:24px;height:24px}
+.cast{position:absolute;left:50%;top:1.6cqw;transform:translateX(-50%);background:var(--yel);border:2px solid var(--ink);border-radius:99px;padding:4px 16px;font-size:14px;font-weight:700;z-index:2;display:none;white-space:nowrap}
+.cast.on{display:block}
+.stage.deaf .bub{opacity:0!important}
+.msg{position:absolute;inset:14% 8% auto;z-index:3;background:var(--wh);border:2px solid var(--ink);border-radius:.8cqw;padding:1em 1.2em 1.1em;display:flex;flex-direction:column;gap:.5em;font-size:1.15em;animation:pop .35s}
+.msg[hidden]{display:none}
+.msg .mh{display:flex;align-items:center;gap:.5em;font-weight:700}
+.msg .mh i{width:.7em;height:.7em;border-radius:50%;background:var(--red);flex:none}
+.msg p{margin:0;line-height:1.45}
+.msg button{align-self:flex-end;font:inherit;font-weight:700;background:var(--ink);color:var(--wh);border:0;border-radius:99px;padding:.45em 1.2em;cursor:pointer}
+.lap.lag .tb{color:var(--red)}
+.kt{position:absolute;right:6%;bottom:26%;z-index:2;background:var(--yel);border:2px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:700;font-size:15px;display:none;animation:pop .35s}
+.kt.on{display:block}
+.act span.bad{background:#fdecea;border-color:var(--red)}
+.lead{color:var(--mut);font-size:14px;margin:-6px 0 18px}
+.card svg.ic{width:52px;height:52px;grid-row:span 2}
+@media(max-width:600px){
+  :root{--sw:100%}
+  .pct{font-size:32px}
+  .buffs{grid-template-columns:minmax(0,1fr)}
+  .slots{flex-wrap:wrap}.slot{flex:1 1 30%}
+  .stage{aspect-ratio:5/4;border-radius:14px}
+  .lap{width:70%;height:40%;font-size:2.3cqw}
+  .clk{font-size:24px}.hud{gap:10px 14px}
+}
+@media(prefers-reduced-motion:reduce){.walking .bob,.p.warn .bob,.jig,.stage.hit,.lap.typing .paw{animation:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="top">
+    <div>
+      <h1>몰래 이력서</h1>
+      <p class="sub">오후 1시, 내 자리. 퇴근 전까지 이력서를 끝내고 제출하세요. 누가 날 쳐다볼 때 이력서가 떠 있으면 끝이에요.</p>
+    </div>
+    <button class="btn" id="snd" type="button" aria-pressed="true">소리 켬</button>
+  </div>
+
+  <div class="hud">
+    <div class="clk" id="clk">13:00</div>
+    <div class="prog">
+      <div class="lb"><span class="pct" id="pct">0%</span><span>이력서 · <b id="sec">인적사항</b></span></div>
+      <div class="bar" id="barw"><i id="bar"></i></div>
+    </div>
+    <div class="st" id="st">대기 중</div>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 800 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="내 자리에서 바라본 사무실"></svg>
+    <div class="lap" id="lap">
+      <div class="lid"><div class="scr xl" id="scr">
+        <div class="tb"><i></i><span id="tb">2026_4분기_실적정리.xlsx</span></div>
+        <div class="dv" id="dv"><pre id="txt"></pre></div>
+        <div class="xv" id="xv"></div>
+      </div></div>
+      <div class="deck"><span class="paw l"></span><span class="paw r"></span></div>
+      <div class="msg" id="msg" hidden><div class="mh"><i></i>팀장 · 업무 메신저</div><p id="msgt"></p><button type="button" id="msgok">확인했습니다 (Enter)</button></div>
+    </div>
+    <div class="kt" id="kt">카톡!</div>
+    <div class="ov" id="ov"><div class="card0">
+      <svg class="ava" id="ava" viewBox="-54 -112 108 98"></svg>
+      <span class="who" id="who" hidden></span>
+      <h2 id="ovh">눈치 보며 이력서 쓰기</h2>
+      <p id="ovp">화면이나 버튼, 스페이스바를 누르고 있는 동안만 이력서가 써져요. 손을 떼면 바로 엑셀로 돌아갑니다. 말풍선이 뜨면 곧 누가 날 쳐다본다는 신호예요.</p>
+      <button class="btn go" id="go" type="button">출근하기</button>
+    </div></div>
+  </div>
+
+  <div class="buffs">
+    <div>
+      <div class="gl"><span>성실도</span><small>엑셀 하는 척하는 동안 차요. 가득 차면 버프가 하나 생겨요(최대 3개).</small></div>
+      <div class="gb"><i id="gauge"></i></div>
+      <div class="act" id="act"></div>
+    </div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <button class="hold" id="hold" type="button">꾹 누르고 이력서 쓰기<small>화면을 누르고 있거나 스페이스바를 누르고 있어도 돼요</small></button>
+
+  <h3>눈치 신호</h3>
+  <div class="cards">
+    <div class="card"><svg viewBox="-46 -108 92 86" data-ava="tm"></svg><b>옆자리 팀원</b><span class="sig">“끼익” 의자 소리</span><p>왼쪽 옆자리. 제일 자주 고개를 돌리지만 금방 자기 모니터로 돌아가요. 의자만 삐걱대고 안 볼 때도 있어요.</p></div>
+    <div class="card"><svg viewBox="-46 -108 92 86" data-ava="tj"></svg><b>팀장</b><span class="sig">“흠흠” 헛기침</span><p>내 앞자리에서 등을 보이고 앉아 있다가 헛기침 뒤에 뒤돌아봐요. 한 번 보면 꽤 오래 봐요.</p></div>
+    <div class="card"><svg viewBox="-46 -108 92 86" data-ava="bj"></svg><b>본부장</b><span class="sig">“뚜벅…” 발소리</span><p>이력서가 15%를 넘으면 복도 창문 너머로 지나가요. 멈춰 서면 이쪽을 들여다봐요.</p></div>
+    <div class="card"><svg viewBox="-46 -108 92 86" data-ava="ceo"></svg><b>대표</b><span class="sig">“딸깍” 문고리</span><p>40%부터 나와요. 대표실 문고리가 흔들리면 문이 열리고 한참 이쪽을 봐요.</p></div>
+  </div>
+  <h3>버프</h3>
+  <p class="lead">버튼을 누르거나 숫자키 1·2·3으로 써요. 어떤 버프가 나올지는 랜덤이에요.</p>
+  <div class="cards" id="bufcards"></div>
+  <h3>디버프</h3>
+  <p class="lead">이력서가 10%를 넘으면 가끔 저절로 터져요. 진행률이 높을수록 더 자주 와요.</p>
+  <div class="cards" id="badcards"></div>
+  <ul class="rules">
+    <li>18:00 퇴근 전에 이력서를 100% 채우면 제출 성공이에요.</li>
+    <li>이력서가 채워질수록 다들 더 자주, 더 빨리 쳐다봐요.</li>
+    <li>업무 메신저는 Enter나 Esc로도 닫을 수 있어요.</li>
+    <li>버프는 아무 때나 쓸 수 있어요. 이미 쳐다보는 사람도 차단 버프를 쓰면 바로 고개를 돌려요.</li>
+    <li>이력서 속 인물과 회사는 게임용 예시예요.</li>
+  </ul>
+</main>
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const R=(a,b)=>a+Math.random()*(b-a);
+const INK='#222',SK='#fbeee6',WH='#fff',GY='#d9d9d9',AC='#8fd0c0';
+const TXT=`이 력 서
+
+성명: 김사원
+연락처: 010-0000-0000
+희망직무: 영업기획
+
+[학력]
+2015.03 – 2019.02 한빛대학교 경영학과 졸업 (학점 3.8/4.5)
+
+[경력]
+2019.03 – 현재 (주)무한상사 영업지원팀 대리
+ · 분기 실적 보고서 작성, 엑셀 매크로로 작업 시간 60% 단축
+ · 거래처 120곳 관리, 재계약률 92% 달성
+ · 신규 영업 프로세스 정비, 사내 우수사원상 수상 (2024)
+
+[자격·어학]
+컴퓨터활용능력 1급 / TOEIC 885 / 운전면허 1종 보통
+
+[자기소개]
+저는 맡은 일을 끝까지 해내는 사람입니다. 숫자 뒤에 숨은 흐름을 읽고, 반복되는 일은 구조를 바꿔 줄여 왔습니다. 이제는 그 경험을 더 크게 쓰고 싶습니다.
+
+[지원동기]
+성장하는 조직에서, 저녁이 있는 삶과 함께 일하고 싶어 지원합니다.
+
+▶ 지원서 제출하기 … 완료!`;
+const N=TXT.length;
+const SECTS=['[학력]','[경력]','[자격','[자기소개]','[지원동기]','▶'].map(k=>TXT.indexOf(k));
+const SNAMES=['인적사항','학력','경력','자격·어학','자기소개','지원동기','제출'];
+const DAY=150,SPEED=6.2;
+
+/* ---------- 인물: 타원 얼굴, 점 눈, 무표정 ---------- */
+const HAIR={
+  crop:'M-25 -72 C-27 -100 27 -100 25 -72 C24 -84 14 -89 0 -89 C-14 -89 -24 -84 -25 -72Z',
+  neat:'M-25 -68 C-30 -100 28 -104 25 -68 C18 -84 0 -88 -25 -68Z',
+  wave:'M-26 -66 C-34 -86 -20 -104 0 -102 C22 -104 34 -86 26 -66 C24 -78 16 -84 8 -82 C2 -90 -10 -88 -14 -80 C-20 -80 -24 -74 -26 -66Z',
+  bald:'M-25 -62 C-28 -76 -23 -84 -17 -86 L-20 -62Z M25 -62 C28 -76 23 -84 17 -86 L20 -62Z'
+};
+function face(o,ex,ey,big){
+  const eye=x=>big?`<ellipse cx="${x}" cy="-70" rx="5.5" ry="6.5" fill="${WH}"/><circle cx="${x+ex}" cy="${-70+ey}" r="2.9" fill="${INK}" stroke="none"/>`
+                  :`<ellipse cx="${x+ex}" cy="${-70+ey}" rx="2.6" ry="3.3" fill="${INK}" stroke="none"/>`;
+  return `<ellipse cx="-24" cy="-68" rx="5" ry="7" fill="${SK}"/><ellipse cx="24" cy="-68" rx="5" ry="7" fill="${SK}"/>
+  <ellipse cy="-70" rx="24" ry="27" fill="${SK}"/>
+  <path d="${HAIR[o.hair]}" fill="${o.hc}"/>
+  ${eye(-9)}${eye(9)}
+  ${o.brow?`<path d="M-16 -82 l10 3 M6 -79 l10 -3" fill="none"/>`:''}
+  ${o.glasses?`<circle cx="-9" cy="-70" r="8.5" fill="none" stroke-width="2.5"/><circle cx="9" cy="-70" r="8.5" fill="none" stroke-width="2.5"/><path d="M-1 -71 h2" stroke-width="2.5"/>`:''}
+  ${o.square?`<rect x="-19" y="-77" width="18" height="13" rx="3" fill="none" stroke-width="2.5"/><rect x="1" y="-77" width="18" height="13" rx="3" fill="none" stroke-width="2.5"/>`:''}
+  <path d="M${-1+ex/2} -66 q-4 5 1 6" fill="none" stroke-width="2.5"/>
+  <path d="${big?'M-5 -54 q5 -4 10 0':o.mouth||'M-5 -55 h9'}" fill="none"/>`;
+}
+/* 정면(쳐다볼 때) */
+function frontBody(o){
+  return `<path d="M-42 34 L-38 -18 Q-35 -38 -14 -42 L14 -42 Q35 -38 38 -18 L42 34Z" fill="${o.shirt}"/>
+  ${o.jacket?`<path d="M-12 -42 L0 -12 L12 -42Z" fill="${WH}"/>`:''}${o.tie?`<path d="M0 -38 l-5 7 5 22 5-22z" fill="${o.tie}" stroke-width="2.5"/>`:''}${o.cardi?`<path d="M-10 -42 L-4 34 M10 -42 L4 34" fill="none" stroke-width="2.5"/><path d="M-12 -42 Q0 -30 12 -42" fill="${WH}" stroke-width="2.5"/>`:`<path d="M-13 -42 L-16 -31 L-2 -35 M13 -42 L16 -31 L2 -35" fill="none" stroke-width="2.5"/>`}
+  <rect x="-8" y="-50" width="16" height="10" fill="${SK}" stroke="none"/>
+  ${face(o,0,1.5,true)}`;
+}
+/* 뒷모습: 뒤통수 + 셔츠 깃 */
+const HAIR_BACK={
+  crop:'M-25 -70 C-27 -109 27 -109 25 -70 C25 -62 22 -57 16 -55 Q0 -52 -16 -55 C-22 -57 -25 -62 -25 -70Z',
+  neat:'M-25 -70 C-27 -109 27 -109 25 -70 C25 -63 22 -59 17 -58 Q0 -55 -17 -58 C-22 -59 -25 -63 -25 -70Z',
+  wave:'M-27 -68 C-30 -110 30 -110 27 -68 C27 -56 24 -48 18 -46 Q0 -42 -18 -46 C-24 -48 -27 -56 -27 -68Z',
+  bald:'M-25 -64 C-26 -74 -22 -80 -16 -82 Q0 -60 16 -82 C22 -80 26 -74 25 -64 C24 -58 20 -56 14 -55 Q0 -52 -14 -55 C-20 -56 -24 -58 -25 -64Z'
+};
+function person(id,o){
+  return `<g ${id?`id="${id}"`:''} class="p"><g class="bob">
+  <g class="back">
+    <path d="M-42 34 L-38 -18 Q-35 -38 -14 -42 L14 -42 Q35 -38 38 -18 L42 34Z" fill="${o.shirt}"/>
+    <path d="M0 -36 V30" fill="none" stroke="#e4e4e4" stroke-width="2.5"/>
+    <rect x="-8" y="-52" width="16" height="12" fill="${SK}" stroke="none"/>
+    <path d="M-14 -43 Q0 -35 14 -43 L11 -47 Q0 -41 -11 -47Z" fill="${o.jacket?o.shirt:WH}" stroke-width="2.5"/>
+    <ellipse cx="-24" cy="-69" rx="5" ry="7" fill="${SK}"/><ellipse cx="24" cy="-69" rx="5" ry="7" fill="${SK}"/>
+    <ellipse cy="-70" rx="24" ry="27" fill="${SK}"/>
+    <path d="${HAIR_BACK[o.hair]}" fill="${o.hc}"/>
+  </g>
+  <g class="front">${frontBody(o)}</g>
+  </g></g>`;
+}
+/* 옆모습(왼쪽을 봄): 팀원은 키보드 치는 중, 본부장은 걷는 중 */
+const HAIR_SIDE={
+  wave:'M-21 -82 C-19 -99 0 -101 8 -100 C25 -99 31 -84 29 -68 C28 -56 25 -48 19 -42 L11 -45 C14 -54 14 -62 12 -68 C8 -76 -6 -80 -21 -82Z',
+  neat:'M-23 -80 C-22 -99 20 -103 25 -84 C28 -74 27 -64 24 -58 L15 -60 C13 -70 8 -78 -2 -79 C-10 -79 -17 -78 -23 -80Z',
+  crop:'M-21 -82 C-18 -100 22 -102 26 -80 C27 -72 26 -66 24 -62 L15 -63 C13 -72 6 -80 -21 -82Z',
+  bald:'M10 -84 C20 -82 26 -74 26 -66 L18 -64 C16 -72 14 -78 10 -84Z'
+};
+function personSide(id,o,pose){
+  const arm=pose==='type'?'M-4 -41 Q-15 -38 -17 -22 L-19 -4 L1 -4 L3 -22 Q6 -36 -4 -41Z':'M-5 -41 Q-14 -38 -14 -22 L-14 14 L2 14 L4 -22 Q6 -36 -5 -41Z';
+  return `<g id="${id}" class="p"><g class="bob">
+  <g class="back">
+    <rect x="-6" y="-52" width="13" height="12" fill="${SK}" stroke="none"/>
+    <path d="M-24 40 L-22 -18 Q-20 -40 2 -43 Q24 -40 26 -16 L28 40Z" fill="${o.shirt}"/>
+        ${o.cardi?`<path d="M-12 -43 Q-17 -40 -20 -32" fill="none" stroke-width="2.5"/>`:''}${o.jacket?`<path d="M-12 -43 L-17 -30 L-21 -18" fill="none" stroke-width="2.5"/>`:''}
+    <path d="${arm}" fill="${o.shirt}" stroke-width="2.5"/>
+    <path d="M6 -97 C-10 -97 -21 -88 -22 -76 L-27 -67 L-22 -64 C-22 -55 -15 -46 -2 -45 C14 -45 25 -56 26 -72 C26 -88 20 -97 6 -97Z" fill="${SK}"/>
+    <path d="${HAIR_SIDE[o.hair]}" fill="${o.hc}"/>
+    <ellipse cx="5" cy="-68" rx="4.5" ry="6.5" fill="${SK}"/>
+    <ellipse cx="-12" cy="-73" rx="2.4" ry="3.1" fill="${INK}" stroke="none"/>
+    ${o.brow?`<path d="M-18 -83 l9 2" fill="none" stroke-width="2.5"/>`:''}
+    ${o.glasses?`<circle cx="-12" cy="-73" r="7.5" fill="none" stroke-width="2.5"/><path d="M-4.5 -74 L1 -72" stroke-width="2.5"/>`:''}
+    ${o.square?`<rect x="-20" y="-79" width="15" height="12" rx="3" fill="none" stroke-width="2.5"/><path d="M-5 -74 L1 -72" stroke-width="2.5"/>`:''}
+    <path d="M-20 -55 h6" fill="none" stroke-width="2.5"/>
+  </g>
+  <g class="front">${frontBody(o)}</g>
+  </g></g>`;
+}
+const PEOPLE={
+  tm:{shirt:GY,hair:'wave',hc:'#4a4a4a',idleFace:1,cardi:1,glasses:1},
+  tj:{shirt:WH,hair:'crop',hc:INK,tie:'#555',brow:1},
+  bj:{shirt:'#bdbdbd',hair:'neat',hc:'#8c8c8c',jacket:1,tie:INK,square:1,brow:1},
+  ceo:{shirt:'#3a3a3a',hair:'bald',hc:'#9a9a9a',jacket:1,tie:AC,brow:1,mouth:'M-6 -56 h12'}
+};
+/* 나: 민트색 두부 (시작·결과 화면용) */
+const meFig=`
+  <circle cx="-26" cy="-42" r="11" fill="${AC}"/><circle cx="26" cy="-42" r="11" fill="${AC}"/>
+  <rect x="-46" y="-48" width="92" height="132" rx="40" fill="${AC}"/>
+  <path d="M-36 -26 q4 -10 12 -12" fill="none" stroke="${WH}" stroke-width="3.5"/>
+  <g class="f f-idle" fill="none"><path d="M-14 -6 h8 M6 -6 h8 M-4 10 h8"/></g>
+  <g class="f f-happy" fill="none"><path d="M-15 -4 q4 -7 8 0 M7 -4 q4 -7 8 0 M-6 8 q6 7 12 0"/></g>
+  <g class="f f-sad"><ellipse cx="-9" cy="-4" rx="2.6" ry="3.3" fill="${INK}" stroke="none"/><ellipse cx="9" cy="-4" rx="2.6" ry="3.3" fill="${INK}" stroke="none"/><path d="M-6 14 q6 -6 12 0" fill="none"/></g>`;
+const G=(inner,extra='')=>`<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${extra}>${inner}</g>`;
+
+/* ---------- 1인칭 장면 ---------- */
+const bubble=(id,x,y,t)=>`<g id="b-${id}" class="bub" transform="translate(${x} ${y})"><path d="M-44 -18 h88 a14 14 0 0 1 14 14 v8 a14 14 0 0 1 -14 14 h-36 l-8 10 l-8 -10 h-36 a14 14 0 0 1 -14 -14 v-8 a14 14 0 0 1 14 -14Z" fill="${WH}"/><text y="6" text-anchor="middle">${t}</text></g>`;
+$('scene').innerHTML=`
+<defs>
+  <clipPath id="win"><rect x="172" y="52" width="326" height="134" rx="6"/></clipPath>
+  <clipPath id="dw"><rect x="574" y="34" width="86" height="216"/></clipPath>
+  <linearGradient id="flr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecece9"/><stop offset="1" stop-color="#e4e4e0"/></linearGradient>
+</defs>
+<rect width="800" height="252" fill="#f7f7f6"/>
+<rect y="252" width="800" height="248" fill="url(#flr)"/>
+${G(`
+<rect x="-4" y="244" width="808" height="8" fill="${WH}" stroke-width="2"/>
+<!-- 복도 유리벽 + 본부장 -->
+<rect x="170" y="50" width="330" height="138" rx="8" fill="${WH}"/>
+<path d="M172 170 H498" stroke="#e6e6e4" stroke-width="2"/>
+<g id="bjw" clip-path="url(#win)"><g transform="translate(-200 196) scale(.7)">${personSide('bj',PEOPLE.bj,'walk')}</g></g>
+<rect x="170" y="50" width="330" height="138" rx="8" fill="none"/>
+<path d="M280 50 V188 M390 50 V188" stroke-width="2.5"/>
+<path d="M186 64 l30 30 M196 64 l20 20 M396 64 l30 30" stroke="#ececec" stroke-width="3"/>
+<!-- 게시판 -->
+<rect x="78" y="58" width="78" height="76" rx="4" fill="#f1ece3"/>
+<rect x="86" y="66" width="40" height="30" rx="2" fill="${WH}" stroke-width="2" transform="rotate(-4 106 81)"/>
+<text x="106" y="85" text-anchor="middle" font-size="9" font-weight="700" fill="${INK}" transform="rotate(-4 106 81)">야근 금지</text>
+<rect x="116" y="98" width="32" height="28" rx="2" fill="${AC}" stroke-width="2" transform="rotate(5 132 112)"/>
+<text x="132" y="116" text-anchor="middle" font-size="8.5" font-weight="700" fill="${INK}" transform="rotate(5 132 112)">매출120%</text>
+<circle cx="106" cy="68" r="2.5" fill="${INK}" stroke="none"/><circle cx="132" cy="100" r="2.5" fill="${INK}" stroke="none"/>
+<!-- 대표실 문 -->
+<rect x="570" y="30" width="94" height="222" rx="4" fill="#e6e6e6"/>
+<g clip-path="url(#dw)"><g transform="translate(617 258) scale(.8)">${person('ceo',PEOPLE.ceo)}</g></g>
+<g id="door"><rect x="574" y="34" width="86" height="216" rx="2" fill="${WH}"/><rect x="588" y="54" width="58" height="20" rx="4" fill="${GY}" stroke-width="2.5"/><text x="617" y="69" text-anchor="middle" font-size="10.5" font-weight="700" fill="${INK}">대표이사실</text><rect x="582" y="140" width="7" height="18" rx="3" fill="${GY}" stroke-width="2.5"/></g>
+<g id="outg" style="display:none"><rect x="584" y="104" width="66" height="24" rx="4" fill="#fff6cc" stroke-width="2.5"/><text x="617" y="121" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">외근 중</text></g>
+<g transform="translate(728 78)"><circle r="22" fill="${WH}"/><path id="hh" d="M0 0V-10" stroke-width="3.5"/><path id="mh" d="M0 0V-15" stroke-width="2.5"/></g>
+<!-- 복합기 -->
+<g transform="translate(728 392)">
+  <path d="M-46 0 V-74 H46 V0Z" fill="${WH}"/>
+  <path d="M-46 -74 V-90 H46 V-74" fill="#efefef"/>
+  <path d="M-30 -90 l8 -14 h44 l8 14" fill="${WH}" stroke-width="2.5"/>
+  <rect x="14" y="-86" width="22" height="9" rx="2" fill="${AC}" stroke-width="2"/>
+  <path d="M-38 -54 H38 M-38 -30 H38" stroke-width="2.5"/>
+  <path d="M-10 -46 h20 M-10 -22 h20" stroke-width="2.5"/>
+</g>
+<!-- 팀장 책상 (등지고 앉음: 책상과 모니터 뒷면이 보임) -->
+<path d="M262 248 H560 L572 262 H250Z" fill="${WH}"/>
+<path d="M258 262 V300 M564 262 V300" stroke-width="3"/>
+<rect x="438" y="188" width="96" height="58" rx="6" fill="#d6d6d6"/>
+<path d="M452 202 h68" stroke="#c4c4c4" stroke-width="3"/>
+<path d="M480 246 v6 M492 246 v6" stroke-width="3"/><path d="M468 255 h36" stroke-width="3.5"/>
+<path d="M300 256 h54 l6 -6 h-54z" fill="${GY}" stroke-width="2"/>
+<g class="tjseat" transform="translate(378 300) scale(.85)">
+  <rect class="cbB" x="-30" y="-6" width="60" height="44" rx="15" fill="#cfcfcf"/>
+  ${person('tj',PEOPLE.tj)}
+  <g class="cbF"><rect x="-30" y="-6" width="60" height="44" rx="15" fill="#cfcfcf"/><path d="M-20 4 h40" stroke="#bdbdbd" stroke-width="3"/></g>
+  <ellipse cy="42" rx="42" ry="8" fill="#e2e2e2"/>
+  <path d="M0 50 v12 M-30 70 L0 62 L30 70 M-18 74 L0 62 L18 74" stroke-width="2.5"/>
+</g>
+<g id="mtg" style="display:none"><rect x="344" y="296" width="68" height="24" rx="4" fill="#fff6cc" stroke-width="2.5"/><text x="378" y="313" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">회의 중</text></g>
+<!-- 옆자리 팀원 (왼쪽 칸막이 너머, 자기 모니터를 봄) -->
+<g transform="translate(46 438)">
+  <path d="M-30 -98 L36 -88 L36 -20 L-30 -16Z" fill="${WH}"/>
+  <path d="M-22 -86 L26 -79 M-22 -74 L18 -68 M-22 -62 L26 -56" stroke="#d2d2d2" stroke-width="3"/>
+  <path d="M3 -18 v12" stroke-width="3"/><ellipse cx="3" cy="-4" rx="18" ry="4" fill="${GY}" stroke-width="2.5"/>
+</g>
+<g transform="translate(136 444) scale(1.22)">${personSide('tm',PEOPLE.tm,'type')}</g>
+<!-- 책상 상판 -->
+<path d="M-10 432 H810 V510 H-10Z" fill="${WH}"/>
+<path d="M-10 440 H810" stroke="#ededeb" stroke-width="2"/>
+<rect x="186" y="352" width="12" height="160" rx="3" fill="#cfcfcf"/>
+<path d="M34 448 L104 446 L108 456 L30 458Z" fill="#efefef" stroke-width="2.5"/>
+<g id="snk" style="display:none" transform="translate(146 456)"><ellipse rx="16" ry="5" fill="${WH}" stroke-width="2"/><circle cy="-6" r="10" fill="#e0bf94" stroke-width="2.5"/><circle cx="-3" cy="-8" r="1.6" fill="${INK}" stroke="none"/><circle cx="4" cy="-5" r="1.6" fill="${INK}" stroke="none"/></g>
+<!-- 내 책상 위 -->
+<g transform="translate(690 470)">
+  <ellipse cy="4" rx="22" ry="5" fill="#e9e9e6" stroke="none"/>
+  <path d="M-16 -34 V0 a16 4.5 0 0 0 32 0 V-34" fill="${WH}"/>
+  <ellipse cy="-34" rx="16" ry="4.5" fill="#8a6a50"/>
+  <path d="M16 -26 q12 0 12 9 q0 9 -12 9" fill="none" stroke-width="2.5"/>
+  <path d="M-5 -46 q4 -6 0 -12 M5 -46 q4 -6 0 -12" fill="none" stroke="#c9c9c9" stroke-width="2.5"/>
+</g>
+<g transform="translate(762 476)">
+  <ellipse cy="4" rx="22" ry="5" fill="#e9e9e6" stroke="none"/>
+  <path d="M-16 -26 H16 L12 4 H-12Z" fill="${GY}"/>
+  <path d="M0 -26 C-22 -40 -24 -64 -8 -72 C-4 -54 -2 -40 0 -26Z M0 -26 C18 -40 24 -62 12 -74 C2 -56 2 -40 0 -26Z M0 -26 C-4 -52 0 -76 6 -88 C12 -64 6 -46 0 -26Z" fill="#c9d6c4" stroke-width="2.5"/>
+</g>
+`)}
+${G(bubble('tm',150,280,'끼익')+bubble('tj',296,216,'흠흠')+bubble('bj',0,20,'뚜벅…')+bubble('ceo',726,150,'딸깍'),'stroke-width="2.5"')}
+`;
+
+const avatar=(id,look)=>G(`<g class="p ${look?'look':''}">${person(null,PEOPLE[id]).replace(/^<g\s+class="p">/,'').replace(/<\/g>$/,'')}</g>`);
+document.querySelectorAll('[data-ava]').forEach(s=>s.innerHTML=avatar(s.dataset.ava,1));
+const meAva=m=>G(`<g class="me m-${m}" transform="translate(0 -46) scale(.8)">${meFig}</g>`);
+
+let xl='<table>';
+for(let r=0;r<16;r++){xl+='<tr>';for(let c=0;c<6;c++){xl+='<td>'+(r===0?(c?'ABCDE'[c-1]:''):c===0?r:(r===1?['매출','원가','이익','달성률','비고'][c-1]:(c===4?R(80,110).toFixed(1)+'%':c===5?'':Math.round(R(1e3,9e4)).toLocaleString())))+'</td>'}xl+='</tr>'}
+$('xv').innerHTML=xl+'</table>';
+
+/* ---------- 버프 ---------- */
+const ICON={
+  coffee:'<path d="M-10 -6 h20 l-3 22 h-14z" fill="#fff"/><path d="M-9.4 2 h18.8 l-1 8 h-16.8z" fill="#c9a27e" stroke="none"/><path d="M-12 -11 h24 v5 h-24z" fill="#d9d9d9"/><path d="M2 -11 l3 -6" fill="none"/>',
+  ear:'<path d="M-13 4 v-3 a13 13 0 0 1 26 0 v3" fill="none"/><rect x="-17" y="1" width="8" height="13" rx="3.5" fill="#8fd0c0"/><rect x="9" y="1" width="8" height="13" rx="3.5" fill="#8fd0c0"/>',
+  snack:'<circle r="14" fill="#e0bf94"/><circle cx="-5" cy="-4" r="2" fill="#222" stroke="none"/><circle cx="5" cy="-1" r="2" fill="#222" stroke="none"/><circle cx="-1" cy="6" r="2" fill="#222" stroke="none"/>',
+  meet:'<rect x="-14" y="-12" width="28" height="26" rx="4" fill="#fff"/><path d="M-14 -4 h28 M-7 -16 v7 M7 -16 v7" fill="none"/><path d="M-6 5 l4 4 l8 -9" fill="none"/>',
+  out:'<path d="M-16 6 v-6 l5 -9 h22 l5 9 v6z" fill="#d9d9d9"/><path d="M-9 -1 h18" fill="none"/><circle cx="-9" cy="8" r="4.5" fill="#fff"/><circle cx="9" cy="8" r="4.5" fill="#fff"/>',
+  cast:'<path d="M-14 -5 h7 l14 -9 v28 l-14 -9 h-7z" fill="#fff6cc"/><path d="M12 -5 q5 5 0 10" fill="none"/>',
+  msg:'<path d="M-15 -12 h30 v20 h-16 l-8 7 v-7 h-6z" fill="#fff"/><path d="M-9 -5 h18 M-9 1 h11" fill="none"/><circle cx="14" cy="-12" r="5" fill="#e2574c"/>',
+  lag:'<path d="M-10 -15 h20 M-10 15 h20 M-8 -15 q0 10 8 15 q8 -5 8 -15 M-8 15 q0 -10 8 -15 q8 5 8 15" fill="#fff"/><path d="M-4 11 h8" fill="none" stroke-width="3.5"/>',
+  kakao:'<rect x="-10" y="-16" width="20" height="32" rx="4" fill="#fff"/><path d="M-4 12 h8" fill="none"/><circle cx="10" cy="-14" r="6" fill="#ffe9a6"/>'
+};
+const DEBUFFS={
+  msg:{name:'긴급 업무 메신저',desc:'팀장 메신저가 노트북 화면을 가려요. “확인했습니다”를 누르기 전까지 이력서를 못 써요.'},
+  lag:{name:'화면 전환 렉',d:8,desc:'8초간 손을 떼도 엑셀로 0.4초 늦게 바뀌어요. 말풍선이 보이면 더 빨리 떼야 해요.'},
+  kakao:{name:'카톡 알림음',d:5,desc:'“카톡!” 소리에 다들 고개를 들어요. 잠시 뒤 여러 명이 한꺼번에 쳐다볼 수 있어요.'}
+};
+const DK=Object.keys(DEBUFFS),LAG=.4;
+const MSGS=['지난주 실적 자료, 10분 안에 보내줄 수 있어요?','오후 회의록 정리 좀 부탁해요.','이거 오늘까지 가능하죠? 확인 부탁해요.','방금 메일 하나 전달했어요. 확인해 주세요.'];
+const BUFFS={
+  coffee:{name:'아메리카노',d:10,desc:'10초간 타이핑 속도 1.5배'},
+  ear:{name:'노캔 이어폰',d:8,desc:'8초간 타이핑 속도 2배. 대신 말풍선 신호와 소리가 안 들려요'},
+  snack:{name:'간식 상납',d:20,desc:'20초간 옆자리 팀원이 간식 먹느라 안 쳐다봐요'},
+  meet:{name:'팀장 회의 소집',d:15,desc:'15초간 팀장이 회의실에 가서 자리를 비워요'},
+  out:{name:'대표 외근',d:30,desc:'30초간 대표실 문이 열리지 않아요'},
+  cast:{name:'사내 방송',d:5,desc:'5초간 모두 스피커를 봐요. 완전 무적'}
+};
+const BK=Object.keys(BUFFS),GFILL=7;
+const ico=(k,c='')=>`<svg viewBox="-20 -20 40 40" class="${c}" aria-hidden="true">${G(ICON[k],'stroke-width="2.5"')}</svg>`;
+$('badcards').innerHTML=DK.map(k=>`<div class="card">${ico(k,'ic')}<b>${DEBUFFS[k].name}</b><p>${DEBUFFS[k].desc}</p></div>`).join('');
+$('bufcards').innerHTML=BK.map(k=>`<div class="card">${ico(k,'ic')}<b>${BUFFS[k].name}</b><p>${BUFFS[k].desc}</p></div>`).join('');
+let gauge=0,slots=[],act={},actStr='',slotNew=-1,bad={},badT=0,docT=0,exposed=false;
+const writing=()=>typing&&!bad.msg;
+function hitDebuff(){
+  const pool=DK.filter(k=>!bad[k]);if(!pool.length)return;
+  const k=pool[Math.floor(Math.random()*pool.length)];
+  if(k==='msg'){bad.msg=true;$('msgt').textContent=MSGS[Math.floor(Math.random()*MSGS.length)];$('msg').hidden=false;tone(700,.09,'sine',.07);setTimeout(()=>tone(520,.12,'sine',.07),110);}
+  else if(k==='lag'){bad.lag=DEBUFFS.lag.d;tone(180,.25,'sawtooth',.04,120);}
+  else{bad.kakao=DEBUFFS.kakao.d;const kt=$('kt');kt.classList.remove('on');void kt.offsetWidth;kt.classList.add('on');setTimeout(()=>kt.classList.remove('on'),1600);
+    tone(1180,.07,'triangle',.08);setTimeout(()=>tone(880,.1,'triangle',.08),110);
+    for(const w of WS){
+      if(blocked(w)||(w.from&&prog()<w.from))continue;
+      if(w.id==='bj'){if(w.phase==='off')w.t=Math.min(w.t,R(.5,1.5));continue;}
+      if(w.phase==='idle'&&Math.random()<.75)w.t=Math.min(w.t,R(.4,2.2));
+    }}
+}
+function closeMsg(){if(!bad.msg)return;delete bad.msg;$('msg').hidden=true;tone(880,.06,'triangle',.05);$('hold').focus({preventScroll:true});}
+function renderSlots(){
+  let h='';
+  for(let i=0;i<3;i++){const k=slots[i];
+    h+=k?`<button class="slot${i===slotNew?' new':''}" type="button" data-i="${i}">${ico(k)}<span>${BUFFS[k].name}<small>${BUFFS[k].d}초</small></span><kbd>${i+1}</kbd></button>`:`<button class="slot" type="button" disabled>빈 칸</button>`;}
+  $('slots').innerHTML=h;slotNew=-1;
+}
+function useBuff(i){
+  if(!running||!slots[i])return;
+  const k=slots.splice(i,1)[0];act[k]=BUFFS[k].d;renderSlots();
+  [660,880].forEach((f,j)=>setTimeout(()=>tone(f,.1,'triangle',.06),j*90));
+  $('hold').focus({preventScroll:true});
+}
+const blocked=w=>act.cast>0||(w.id==='tm'&&act.snack>0)||(w.id==='tj'&&act.meet>0)||(w.id==='ceo'&&act.out>0);
+
+/* ---------- 상태 ---------- */
+const WS=[
+ {id:'tm',name:'옆자리 팀원',warn:[.8,.55],look:[.9,1.6],gap:[3,6.5],fake:.3,line:'어… 이력서 쓰세요? 저도 링크 좀 보내줘요.'},
+ {id:'tj',name:'팀장',warn:[.95,.6],look:[1.4,2.4],gap:[4.5,8.5],fake:.12,line:'잠깐, 회의실에서 얘기 좀 할까요?'},
+ {id:'bj',name:'본부장',warn:[1,.7],look:[1.6,2.4],gap:[8,14],from:.15,line:'요즘 일이 꽤 한가한가 봐요?'},
+ {id:'ceo',name:'대표',warn:[1.15,.8],look:[2.2,3],gap:[14,22],from:.4,line:'…내일부터는 편하게 쉬셔도 됩니다.'}
+];
+const M={};WS.forEach(w=>{M[w.id]=w;w.fake0=w.fake||0});
+let running=false,typing=false,chars=0,gt=0,muted=false,ac=null,shown=-1;
+const prog=()=>Math.min(1,chars/N);
+const lerp=(a,p)=>a[0]+(a[1]-a[0])*p;
+const gap=w=>R(w.gap[0],w.gap[1])*(1-.4*prog());
+
+function reset(){
+  chars=0;gt=0;shown=-1;gauge=0;slots=[];act={};bad={};badT=R(14,20);docT=0;exposed=false;$('msg').hidden=true;$('kt').classList.remove('on');renderSlots();
+  WS.forEach(w=>{w.phase=w.id==='bj'?'off':'idle';w.t=w.id==='tm'?R(2.5,4):gap(w);w.le=0;w.k=1;w.x=-200;w.dir=1;});
+  document.querySelectorAll('#scene .p').forEach(p=>p.classList.remove('look','warn','stare','walking'));
+}
+
+/* ---------- 소리 ---------- */
+function tone(f,d,type='square',v=.06,f2){
+  if(muted||!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);
+}
+const SFX={
+  tm:()=>tone(320,.35,'sawtooth',.05,180),
+  tj:()=>{tone(150,.12,'square',.07);setTimeout(()=>tone(130,.14,'square',.07),180)},
+  bj:()=>{tone(90,.1,'sine',.2);setTimeout(()=>tone(85,.1,'sine',.2),260)},
+  ceo:()=>{tone(1400,.04,'square',.05);setTimeout(()=>tone(900,.05,'square',.05),90)},
+};
+
+/* ---------- 진행 ---------- */
+function setPhase(w,ph,t){w.phase=ph;w.t=t;w.le=0;if(ph==='warn'&&!(act.ear>0))SFX[w.id]();}
+function update(dt){
+  gt+=dt;const p=prog();
+  for(const k in act){if((act[k]-=dt)<=0)delete act[k];}
+  for(const k of ['lag','kakao'])if(bad[k]&&(bad[k]-=dt)<=0)delete bad[k];
+  if(p>=.1&&(badT-=dt)<=0){badT=R(13,22)*(1-.45*p);hitDebuff();}
+  if(writing())docT=bad.lag?LAG:0;else docT=Math.max(0,docT-dt);
+  exposed=writing()||docT>0;
+  if(!exposed&&slots.length<3){gauge+=dt/GFILL;if(gauge>=1){gauge=0;slots.push(BK[Math.floor(Math.random()*BK.length)]);slotNew=slots.length-1;renderSlots();tone(990,.08,'triangle',.05);}}
+  for(const w of WS){
+    const active=!w.from||p>=w.from;
+    if(blocked(w)){
+      if(w.id==='bj'){if(w.phase==='warn'||w.phase==='look')w.phase='leave';if(w.phase==='off')continue;if(w.phase==='walk'){w.x+=w.dir*80*dt;if(w.x<130||w.x>540){w.phase='off';w.t=gap(w);}continue;}}
+      else{if(w.phase!=='idle'){w.phase='idle';w.t=gap(w);}continue;}
+    }
+    if(w.id==='bj'){
+      const sp=80;
+      if(w.phase==='off'){if(active&&(w.t-=dt)<=0){w.dir=Math.random()<.5?1:-1;w.x=w.dir>0?130:540;w.stop=R(230,440);w.phase='walk';}}
+      else if(w.phase==='walk'){w.x+=w.dir*sp*dt;if(w.dir>0?w.x>=w.stop:w.x<=w.stop)setPhase(w,'warn',lerp(w.warn,p));}
+      else if(w.phase==='warn'){if((w.t-=dt)<=0)setPhase(w,'look',R(...w.look));}
+      else if(w.phase==='look'){w.le+=dt;if((w.t-=dt)<=0)w.phase='leave';}
+      else if(w.phase==='leave'){w.x+=w.dir*sp*dt;if(w.x<130||w.x>540){w.phase='off';w.t=gap(w);}}
+      continue;
+    }
+    if(w.phase==='idle'){if(active&&(w.t-=dt)<=0){setPhase(w,'warn',lerp(w.warn,p));w.fake=Math.random()<w.fake0;}}
+    else if(w.phase==='warn'){if((w.t-=dt)<=0){if(w.fake){w.phase='idle';w.t=gap(w)*.6;}else setPhase(w,'look',R(...w.look));}}
+    else if(w.phase==='look'){w.le+=dt;if((w.t-=dt)<=0){w.phase='idle';w.t=gap(w);}}
+  }
+  if(exposed){
+    if(writing()){const before=Math.floor(chars);chars=Math.min(N,chars+SPEED*(act.ear>0?2:act.coffee>0?1.5:1)*dt);
+    if(Math.floor(chars)!==before&&Math.random()<.5)tone(2200+Math.random()*600,.015,'square',.012);}
+    const spot=WS.find(w=>w.phase==='look'&&w.le>.12&&(w.id!=='ceo'||w.k<.4));
+    if(spot)return caught(spot);
+  }
+  if(chars>=N)return win();
+  if(gt>=DAY)return timeup();
+}
+
+/* ---------- 그리기 ---------- */
+const fmt=s=>{const m=13*60+Math.floor(Math.min(s,DAY)/DAY*300);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function render(dt){
+  for(const w of WS){
+    const el=$(w.id),b=$('b-'+w.id);
+    if(w.id==='ceo'){
+      const target=w.phase==='look'?.1:w.phase==='warn'?.93:1;
+      w.k+=(target-w.k)*Math.min(1,dt*10);
+      $('door').setAttribute('transform',`translate(660 0) scale(${w.k.toFixed(3)} 1) translate(-660 0)`);
+      $('door').classList.toggle('jig',w.phase==='warn');
+      el.classList.toggle('look',w.k<.95);
+    } else {el.classList.toggle('look',w.phase==='look');el.classList.toggle('warn',w.phase==='warn');}
+    if(w.id==='bj'){
+      el.parentNode.setAttribute('transform',`translate(${w.x.toFixed(1)} 196) scale(${w.dir>0&&w.phase!=='look'?-.7:.7} .7)`);
+      el.classList.toggle('walking',w.phase==='walk'||w.phase==='leave');
+      b.setAttribute('transform',`translate(${Math.max(230,Math.min(440,w.x)).toFixed(1)} 20)`);
+    }
+    b.classList.toggle('on',w.phase==='warn');
+  }
+  const look=WS.some(w=>w.phase==='look'&&(w.id!=='ceo'||w.k<.4)),warn=WS.some(w=>w.phase==='warn');
+  const stg=$('stage');
+  $('tj').style.display=act.meet>0?'none':'';$('mtg').style.display=act.meet>0?'':'none';
+  $('outg').style.display=act.out>0?'':'none';$('snk').style.display=act.snack>0?'':'none';
+  stg.classList.toggle('deaf',act.ear>0);
+  $('gauge').style.width=(slots.length>=3?100:gauge*100).toFixed(1)+'%';
+  const as=Object.keys(act).map(k=>k+Math.ceil(act[k])).join()+'|'+Object.keys(bad).map(k=>k+Math.ceil(+bad[k])).join();
+  if(as!==actStr){actStr=as;$('act').innerHTML=Object.keys(bad).map(k=>`<span class="bad">${ico(k)}${DEBUFFS[k].name}${k==='msg'?' · 확인 필요':' '+Math.ceil(bad[k])+'초'}</span>`).join('')+Object.keys(act).map(k=>`<span>${ico(k)}${BUFFS[k].name} ${Math.ceil(act[k])}초</span>`).join('');}
+  stg.classList.toggle('eye',running&&look);stg.classList.toggle('warn',running&&warn&&!look);
+  const doc=exposed&&running,lagging=doc&&!writing();
+  $('lap').classList.toggle('typing',doc&&!lagging);$('lap').classList.toggle('lag',lagging);
+  const p=prog(),n=Math.floor(chars);
+  $('scr').className='scr '+(doc?'doc':'xl');
+  $('tb').textContent=lagging?'엑셀로 전환 중… (응답 없음)':doc?`이력서_최종_진짜최종.docx · ${Math.floor(prog()*100)}%`:'2026_4분기_실적정리.xlsx';
+  if(n!==shown){shown=n;$('txt').textContent=TXT.slice(0,n);const dv=$('dv');dv.scrollTop=dv.scrollHeight;}
+  let si=SECTS.findIndex(i=>n<i);if(si<0)si=SECTS.length;
+  $('sec').textContent=SNAMES[si];
+  $('pct').textContent=Math.floor(p*100)+'%';
+  $('bar').style.width=(p*100).toFixed(1)+'%';
+  $('clk').textContent=fmt(gt);
+  const mins=13*60+Math.min(gt,DAY)/DAY*300;
+  $('hh').setAttribute('transform',`rotate(${(mins/60%12)*30})`);$('mh').setAttribute('transform',`rotate(${mins%60*6})`);
+  const st=$('st');
+  st.className='st'+(running&&look?' look':running&&warn?' warn':'');
+  st.textContent=!running?'대기 중':act.cast>0?'사내 방송 중':bad.msg?'업무 메신저 확인 필요':look?'날 보고 있어요!':warn?'뭔가 와요…':typing?'이력서 쓰는 중':'엑셀 하는 척';
+}
+
+/* ---------- 화면 전환 ---------- */
+let best=null;try{best=localStorage.getItem('resume-best')}catch(e){}
+function show(h,p,btn,who,ava){
+  $('ovh').textContent=h;$('ovp').textContent=p;$('go').textContent=btn;
+  $('who').hidden=!who;if(who)$('who').textContent=who;
+  $('ava').innerHTML=ava;
+  $('ov').hidden=false;$('go').focus({preventScroll:true});
+}
+function start(){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  ac&&ac.resume&&ac.resume();
+  reset();running=true;typing=false;$('ov').hidden=true;$('hold').focus({preventScroll:true});
+}
+function stop(){running=false;typing=false;exposed=false;docT=0;$('hold').classList.remove('on');}
+function caught(w){
+  stop();
+  $(w.id).classList.add('stare');const sc=$('stage');sc.classList.remove('hit');void sc.offsetWidth;sc.classList.add('hit');
+  tone(400,.6,'sawtooth',.07,90);
+  setTimeout(()=>show('눈이 마주쳤어요',`“${w.line}” ${fmt(gt)}, 이력서 ${Math.floor(prog()*100)}%에서 들켰어요.`,'다시 이력서 쓰기',w.name+'에게 들킴',avatar(w.id,1)),650);
+}
+function win(){
+  stop();
+  const t=fmt(gt);let rec='';
+  try{if(!best||t<best){best=t;localStorage.setItem('resume-best',t);rec=' 최고 기록이에요!'}}catch(e){}
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.18,'triangle',.07),i*120));
+  show('지원 완료!',`${t}에 아무도 모르게 이력서를 냈어요.${rec} (최고 기록 ${best||t}) 이제 합격 메일만 기다리면 돼요.`,'한 번 더',null,meAva('happy'));
+}
+function timeup(){
+  stop();
+  tone(300,.5,'triangle',.06,150);
+  show('18:00, 퇴근 시간',`이력서는 ${Math.floor(prog()*100)}%에서 멈췄어요. 오늘도 못 냈네요. 내일은 조금 더 과감하게.`,'내일 다시 이력서 쓰기',null,meAva('sad'));
+}
+$('ava').innerHTML=meAva('idle');
+
+/* ---------- 입력 ---------- */
+const down=()=>{if(running){typing=true;$('hold').classList.add('on')}};
+const up=()=>{typing=false;$('hold').classList.remove('on')};
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)down();}
+  else if(running&&/^[123]$/.test(e.key)){useBuff(+e.key-1);}
+  else if(running&&bad.msg&&(e.key==='Enter'||e.key==='Escape')){e.preventDefault();closeMsg();}
+  else if(e.key==='Enter'&&!running&&!$('ov').hidden){e.preventDefault();$('go').click();}
+});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();up();}});
+for(const el of [$('hold'),$('stage')]){
+  el.addEventListener('pointerdown',e=>{if(!running||e.target.closest('.ov,.msg'))return;e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}down()});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,up));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+$('msgok').addEventListener('click',closeMsg);
+$('slots').addEventListener('click',e=>{const b=e.target.closest('.slot[data-i]');if(b)useBuff(+b.dataset.i);});
+$('barw').insertAdjacentHTML('beforeend',SECTS.map(i=>`<span class="tk" style="left:${(i/N*100).toFixed(2)}%"></span>`).join(''));
+$('hold').addEventListener('keydown',e=>{if(e.code==='Enter')e.preventDefault()});
+addEventListener('blur',up);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){stop();$('go').dataset.resume='1';show('잠깐 자리 비움','돌아오면 이어서 할 수 있어요.','이어서 하기',null,meAva('idle'));}});
+$('go').addEventListener('click',()=>{if($('go').dataset.resume){delete $('go').dataset.resume;running=true;$('ov').hidden=true;$('hold').focus({preventScroll:true});}else start();});
+$('snd').addEventListener('click',()=>{muted=!muted;$('snd').textContent=muted?'소리 끔':'소리 켬';$('snd').setAttribute('aria-pressed',String(!muted));});
+
+reset();
+let last=performance.now();
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;if(running)update(dt);render(dt);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
