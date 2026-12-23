@@ -217,21 +217,43 @@
   const finTile = (i, q) => memo('f' + i + '_' + q, () => mixHex(mixHex(colors[i], TH.tileMix, mode === 'day' ? 0.55 : 0.88), TH.haze, q * 0.11));
 
   // S collects the strongest shape value for the current cell
-  const S = { d: -9, k: 0, c: 0 };
+  // SU/SV: the sample point being shaded. Fins remember the ray from their root so they can be drawn as rays.
+  const S = { d: -9, k: 0, c: 0, du: 0, dv: 0 };
+  let SU = 0, SV = 0;
   const body = (d, c, k = 1) => { const val = d > 0 ? 0.25 + 0.75 * d : d; if (val > S.d) { S.d = val; S.k = k; S.c = c; } };
-  const fin = (d, c) => { const val = d > 0 ? 0.2 + 0.5 * d : d * 0.8; if (val > S.d) { S.d = val; S.k = 3; S.c = c; } };
+  const fin = (d, c, ru, rv) => {
+    let du = 0, dv = 0;
+    if (ru !== undefined && d > 0) {
+      du = SU - ru; dv = SV - rv;
+      d *= 0.7 + 0.3 * Math.cos(Math.atan2(dv, du) * 26);   // soft striations between rays
+    }
+    const val = d > 0 ? 0.2 + 0.5 * d : d * 0.8;
+    if (val > S.d) { S.d = val; S.k = 3; S.c = c; S.du = du; S.dv = dv; }
+  };
+  // fan tail: widens from the peduncle (ru, 0), sways with ph, optional fork notch at the tip
+  function fanTail(f, u, v, ru, len, w0, w1, fork, c) {
+    const s = (ru - u) / len;
+    if (s < -0.05 || s > 1.15) return;
+    const vv = v - Math.sin(f.ph - s * 2.6) * 0.05 * s;
+    const half = w0 + (w1 - w0) * Math.pow(Math.max(s, 0), 0.8);
+    const tip = 1 - fork * (1 - Math.min(1, Math.abs(vv) / half));
+    fin(Math.min(1 - Math.abs(vv) / half, (tip - s) * 5, (s + 0.05) * 8), c, ru + len * 0.15, 0);
+  }
 
   // carp-family silhouette (goldfish, koi), u forward, v down
   function carp(f, u, v, tail) {
-    const p = f.pal, fl = Math.sin(f.ph) * 0.04;
-    const d = fishBody(u, v - 0.01, 0.05, 0.42, 0.36, 0.155, 0.6);
-    body(d, vnoise(u * 9 + 3, v * 9 + 7, f.seed) > p.amt ? p.spotC : p.bodyC, 1);
-    const tx = -0.29, te = -0.29 - tail;
-    fin(tri(u, v, tx, -0.01, te + fl, -0.2 - tail * 0.2, te * 0.85 + fl * 0.5, -0.01), p.bodyC);
-    fin(tri(u, v, tx, 0.02, te + fl, 0.21 + tail * 0.2, te * 0.85 + fl * 0.5, 0.02), p.bodyC);
-    fin(tri(u, v, 0.14, -0.12, -0.12, -0.11, 0.04, -0.24 + Math.sin(f.ph * 0.7) * 0.01), p.bodyC);
-    fin(tri(u, v, 0.21, 0.07, 0.09, 0.17 + Math.sin(f.ph * 1.6) * 0.025, 0.14, 0.08), p.bodyC);
-    fin(tri(u, v, -0.03, 0.12, -0.13, 0.13, -0.08, 0.21), p.bodyC);
+    const p = f.pal;
+    const d = fishBody(u, v - 0.01, 0.05, 0.42, 0.36, 0.155, 0.62);
+    let c = vnoise(u * 9 + 3, v * 9 + 7, f.seed) > p.amt ? p.spotC : p.bodyC, k = 1;
+    // gill cover arc behind the head
+    if (d > 0.2 && Math.abs(ell(u, v, 0.3, 0, 0.09, 0.15)) < 0.12 && u < 0.3) { c = p.bodyD; k = 2; }
+    body(d, c, k);
+    fanTail(f, u, v, -0.27, tail + 0.04, 0.05, 0.17 + tail * 0.45, 0.42, p.bodyC);
+    const dw = Math.sin(f.ph * 0.7) * 0.012;
+    fin(tri(u, v, 0.16, -0.13, -0.14, -0.11, 0.02, -0.25 + dw), p.bodyC, 0.04, -0.12);   // dorsal
+    fin(tri(u, v, 0.21, 0.07, 0.08, 0.17 + Math.sin(f.ph * 1.6) * 0.025, 0.15, 0.08), p.bodyC, 0.2, 0.07);   // pectoral
+    fin(tri(u, v, 0.02, 0.12, -0.1, 0.13, -0.05, 0.22), p.bodyC, -0.03, 0.12);   // pelvic
+    fin(tri(u, v, -0.13, 0.1, -0.24, 0.06, -0.2, 0.18), p.bodyC, -0.17, 0.08);   // anal
   }
 
   // ---------- species (L in grid cells, before depth scaling) ----------
@@ -258,10 +280,13 @@
       variants: [{ body: '#ffd84a', spot: '#3d4f7a' }, { body: '#eef2f8', spot: '#ff8a4c' }, { body: '#7fa8f0', spot: '#ffd75e' }],
       shape(f, u, v) {
         const p = f.pal, fl = Math.sin(f.ph) * 0.03, sw = Math.sin(f.ph * 0.6) * 0.03;
-        body(ell(u, v, 0.04, 0, u > 0.04 ? 0.3 : 0.24, 0.25), Math.sin(u * 26 + 1) > 0.55 ? p.spotC : p.bodyC);
-        fin(tri(u, v, 0.14, -0.2, -0.12, -0.18, -0.34 + sw, -0.64), p.bodyC);
-        fin(tri(u, v, 0.12, 0.2, -0.12, 0.18, -0.32 + sw, 0.62), p.bodyC);
-        fin(tri(u, v, -0.18, 0, -0.42 + fl, -0.17, -0.42 + fl, 0.17), p.bodyC);
+        const bd = ell(u, v, 0.04, 0, u > 0.04 ? 0.3 : 0.24, 0.25);
+        const stripe = Math.sin(u * 26 + 1 + v * 2);
+        body(bd, stripe > 0.55 ? p.spotC : stripe > 0.35 ? p.spotD : p.bodyC, stripe > 0.35 ? 2 : 1);
+        fin(tri(u, v, 0.14, -0.2, -0.12, -0.18, -0.34 + sw, -0.64), stripe > 0.55 ? p.spotC : p.bodyC, 0.02, -0.18);
+        fin(tri(u, v, 0.12, 0.2, -0.12, 0.18, -0.32 + sw, 0.62), stripe > 0.55 ? p.spotC : p.bodyC, 0.0, 0.18);
+        fanTail(f, u, v, -0.17, 0.25, 0.05, 0.17, 0.1, p.bodyC);
+        fin(tri(u, v, 0.2, 0.12, 0.17, 0.14, 0.3, 0.42 + fl), p.bodyC, 0.18, 0.13);   // long pelvic streamer
       },
     },
     clown: {
@@ -284,13 +309,13 @@
           if (g < hw + 0.022) { c = p.edgeC; k = 2; break; }
         }
         body(d, c, k);
-        const edge = (dd) => fin(dd, dd < 0.38 ? p.edgeC : p.bodyC);
-        edge(Math.min(ell(u, v, -0.37 + fl, 0, 0.13, 0.17), (-0.26 - u) * 12));
-        edge(tri(u, v, 0.14, -0.16, -0.06, -0.17, 0.02, -0.27));
-        edge(tri(u, v, -0.04, -0.17, -0.24, -0.1, -0.16, -0.26));
-        edge(tri(u, v, -0.06, 0.16, -0.24, 0.1, -0.17, 0.26));
-        edge(tri(u, v, 0.12, 0.13, 0.02, 0.15, 0.04, 0.25 + Math.sin(f.ph * 1.4) * 0.02));
-        fin(tri(u, v, 0.19, 0.03, 0.07, 0.12 + Math.sin(f.ph * 1.8) * 0.03, 0.12, 0.03), p.bodyC);
+        const edge = (dd, ru, rv) => fin(dd, dd < 0.38 ? p.edgeC : p.bodyC, ru, rv);
+        { const s0 = S.d; fanTail(f, u, v, -0.25, 0.22, 0.06, 0.17, -0.25, p.bodyC); if (S.k === 3 && S.d !== s0 && S.d < 0.28) S.c = p.edgeC; }
+        edge(tri(u, v, 0.14, -0.16, -0.06, -0.17, 0.02, -0.27), 0.04, -0.16);
+        edge(tri(u, v, -0.04, -0.17, -0.24, -0.1, -0.16, -0.26), -0.14, -0.14);
+        edge(tri(u, v, -0.06, 0.16, -0.24, 0.1, -0.17, 0.26), -0.15, 0.13);
+        edge(tri(u, v, 0.12, 0.13, 0.02, 0.15, 0.04, 0.25 + Math.sin(f.ph * 1.4) * 0.02), 0.07, 0.14);
+        fin(tri(u, v, 0.19, 0.03, 0.07, 0.12 + Math.sin(f.ph * 1.8) * 0.03, 0.12, 0.03), p.bodyC, 0.17, 0.03);
       },
     },
     tang: {
@@ -300,9 +325,10 @@
         const p = f.pal, fl = Math.sin(f.ph) * 0.035;
         const ring = Math.abs(ell(u, v, -0.04, -0.04, 0.22, 0.11)) < 0.22 && v < 0.06;
         body(ell(u, v, 0.03, 0, 0.3, 0.21), ring ? p.spotC : p.bodyC, ring ? 2 : 1);
-        fin(tri(u, v, -0.28, 0, -0.48 + fl, -0.17, -0.48 + fl, 0.17), p.tailC);
-        fin(tri(u, v, 0.18, -0.17, -0.26, -0.12, -0.08, -0.27), p.bodyC);
-        fin(tri(u, v, 0.08, 0.18, -0.26, 0.12, -0.1, 0.26), p.bodyC);
+        fanTail(f, u, v, -0.25, 0.2, 0.05, 0.17, 0.35, p.tailC);
+        fin(tri(u, v, 0.18, -0.17, -0.26, -0.12, -0.08, -0.27), p.spotC, -0.02, -0.15);
+        fin(tri(u, v, 0.08, 0.18, -0.26, 0.12, -0.1, 0.26), p.bodyC, -0.08, 0.15);
+        fin(tri(u, v, 0.2, 0.05, 0.08, 0.11, 0.12, 0.04), p.tailC, 0.18, 0.05);
       },
     },
     tetra: {
@@ -313,7 +339,8 @@
         let c = p.bodyC, k = 1;
         if (v > -0.06 && v < 0.02) { c = p.spotC; k = 2; } else if (v >= 0.02 && u < 0.08) { c = p.bellyC; k = 2; }
         body(fishBody(u, v, 0.05, 0.4, 0.33, 0.15, 0.55), c, k);
-        fin(tri(u, v, -0.27, 0, -0.46 + fl, -0.15, -0.46 + fl, 0.15), p.bodyC);
+        fanTail(f, u, v, -0.25, 0.2, 0.04, 0.14, 0.45, p.bodyC);
+        fin(tri(u, v, 0.02, -0.12, -0.1, -0.11, -0.06, -0.21), p.bodyC, -0.04, -0.11);
       },
     },
     betta: {
@@ -331,8 +358,8 @@
           fin(d, d > 0.45 ? p.spotC : p.bodyC);
         }
         const w = Math.sin(f.ph * 0.9) * 0.03;
-        fin(tri(u, v, 0.18, -0.07, -0.1, -0.07, -0.25 + w, -0.34), p.bodyC);
-        fin(tri(u, v, 0.18, 0.07, -0.1, 0.06, -0.22 + w, 0.4), p.bodyC);
+        fin(tri(u, v, 0.18, -0.07, -0.1, -0.07, -0.25 + w, -0.34), p.bodyC, 0.05, -0.07);
+        fin(tri(u, v, 0.18, 0.07, -0.1, 0.06, -0.22 + w, 0.4), p.bodyC, 0.05, 0.07);
       },
     },
     puffer: {
@@ -346,7 +373,8 @@
         body(d, c, k);
         if (pf > 0.2 && d < 0 && d > -0.3 * pf && Math.cos(Math.atan2(v, u) * 14) > 0.82) body(0.35, p.spikeC, 2);
         const tx = -r * 1.08;
-        fin(tri(u, v, tx + 0.02, 0, tx - 0.17 + fl, -0.1, tx - 0.17 + fl, 0.1), p.bodyC);
+        fanTail(f, u, v, tx + 0.02, 0.17, 0.04, 0.11, 0.1, p.bodyC);
+        fin(tri(u, v, 0.12, -r * 0.2, 0.02, -r * 0.05, 0.03, -r * 0.55 + fl), p.bodyC, 0.08, -r * 0.15);
       },
     },
     shark: {
@@ -361,10 +389,11 @@
         let c = v > vc + ry * 0.15 ? p.bellyC : p.bodyC, k = 1;
         if (u > 0.16 && u < 0.25 && ((u - 0.16) * 100) % 2.4 < 0.7 && Math.abs(v - vc) < ry * 0.55) { c = p.spotC; k = 2; }
         body(d, c, k);
-        fin(tri(u, v, 0.12, -0.08, -0.06, -0.09, -0.01, -0.28), p.bodyC);
-        fin(tri(u, v, -0.32, -0.02, -0.38, 0.02, -0.56 + fl, -0.25), p.bodyC);
-        fin(tri(u, v, -0.34, 0.01, -0.39, 0.02, -0.47 + fl, 0.14), p.bodyC);
-        fin(tri(u, v, 0.16, 0.06, 0.04, 0.07, -0.04, 0.24), p.bodyC);
+        fin(tri(u, v, 0.12, -0.08, -0.06, -0.09, -0.01, -0.28), p.bodyC, 0.06, -0.08);
+        fin(tri(u, v, -0.31, -0.02, -0.39, 0.02, -0.56 + fl, -0.25), p.bodyC, -0.35, 0);
+        fin(tri(u, v, -0.33, 0.01, -0.4, 0.02, -0.47 + fl, 0.14), p.bodyC, -0.36, 0.01);
+        fin(tri(u, v, 0.16, 0.06, 0.04, 0.07, -0.04, 0.24), p.bodyC, 0.1, 0.07);
+        fin(tri(u, v, -0.2, -0.05, -0.25, -0.05, -0.25, -0.1), p.bodyC, -0.22, -0.05);
       },
     },
   };
@@ -373,7 +402,7 @@
 
   // ---------- state ----------
   let W = 0, H = 0, DPR = 1, C = 9, cols = 0, rows = 0;
-  let dens, cls, colr, shade, zb, light, caus, glowImg;
+  let dens, cls, colr, shade, zb, msk, fang, light, caus, glowImg;
   let fish = [], food = [], bubbles = [], ripples = [], motes = [];
   let rays = [];
   let floorTop, sandTop, vents = [], surfaceY = 0, floorY = 0, cornerX = 0;
@@ -397,7 +426,7 @@
       this.scale = rand(0.85, 1.15);
       const v = pick(sp.variants);
       this.pal = { amt: v.amt ?? 0.6 };
-      for (const key in v) if (typeof v[key] === 'string') this.pal[key + 'C'] = ci(v[key]);
+      for (const key in v) if (typeof v[key] === 'string') { this.pal[key + 'C'] = ci(v[key]); this.pal[key + 'D'] = ci(mixHex(v[key], '#2a1a14', 0.32)); }
       this.ph = rand(0, 10); this.puff = 0; this.boost = 0; this.dash = 0; this.dashDir = 1;
       this.school = school || 0;
       this.z = Math.min(sp.zMax ?? 1, z ?? Math.pow(Math.random(), 0.8));   // 0 near … 1 far
@@ -483,20 +512,42 @@
       const th = this.tilt * Math.sign(fs), cs = Math.cos(th), sn = Math.sin(th);
       const c0 = clamp(Math.floor((this.x - R) / C), 0, cols - 1), c1 = clamp(Math.ceil((this.x + R) / C), 0, cols - 1);
       const r0 = clamp(Math.floor((this.y - R) / C), 0, rows - 1), r1 = clamp(Math.ceil((this.y + R) / C), 0, rows - 1);
-      const shape = this.sp.shape, lim = this.sp.R;
+      const shape = this.sp.shape, lim = this.sp.R, Lf = L * fs, q4 = C / 4;
+      const self = this;
+      function sample(dx, dy) {
+        SU = (dx * cs + dy * sn) / Lf; SV = (-dx * sn + dy * cs) / L;
+        S.d = -9; S.k = 0; S.du = 0; S.dv = 0;
+        shape(self, SU, SV);
+        return S.d;
+      }
       for (let r = r0; r <= r1; r++) {
         const dy = (r + 0.5) * C - this.y;
         for (let c = c0; c <= c1; c++) {
           const dx = (c + 0.5) * C - this.x;
-          const u = (dx * cs + dy * sn) / (L * fs), v = (-dx * sn + dy * cs) / L;
+          const u = (dx * cs + dy * sn) / Lf, v = (-dx * sn + dy * cs) / L;
           if (u > lim || u < -lim || v > lim || v < -lim) continue;
-          S.d = -9; S.k = 0;
-          shape(this, u, v);
+          let d = sample(dx, dy), k = S.k, col = S.c, du = S.du, dv = S.dv, sv = v;
+          // edge cells: look at the four quarters so the outline is drawn at half-cell resolution
+          let m = 15;
+          if (d < 0.5 && d > -0.9) {
+            m = 0;
+            for (let b = 0; b < 4; b++) {
+              const qd = sample(dx + (b & 1 ? q4 : -q4), dy + (b & 2 ? q4 : -q4));
+              if (qd > 0) {
+                m |= 1 << b;
+                if (d <= 0 && qd > 0) { d = Math.max(0.08, qd * 0.6); k = S.k; col = S.c; du = S.du; dv = S.dv; sv = SV; }
+              }
+            }
+            if (m === 0 && d > 0) m = 16;            // thin sliver through the middle only
+          }
           const idx = r * cols + c, cur = dens[idx];
           // nearer fish win the cell; halos only fill empty water
-          if ((S.d > 0 && (cur <= 0 || z < zb[idx])) || (cur <= 0 && S.d > cur)) {
-            dens[idx] = S.d; cls[idx] = S.k; colr[idx] = S.c; zb[idx] = z;
-            shade[idx] = clamp(0.55 - v * 3.2, 0, 1);
+          if ((d > 0 && (cur <= 0 || z < zb[idx])) || (cur <= 0 && d > cur)) {
+            dens[idx] = d; cls[idx] = k; colr[idx] = col; zb[idx] = z; msk[idx] = d > 0 ? m : 0;
+            // rounded-body shading: lit from above, falling off toward the belly and the outline
+            shade[idx] = clamp(0.6 - sv * 3 + (d - 0.55) * 0.35, 0, 1);
+            if (k === 3 && (du || dv)) { const U = du * Lf, V = dv * L; fang[idx] = Math.atan2(U * sn + V * cs, U * cs - V * sn); }
+            else fang[idx] = 9;
           }
         }
       }
@@ -548,6 +599,7 @@
     cols = Math.ceil(W / C); rows = Math.ceil(H / C);
     const n = cols * rows;
     dens = new Float32Array(n); cls = new Uint8Array(n); colr = new Uint8Array(n); shade = new Float32Array(n); zb = new Float32Array(n);
+    msk = new Uint8Array(n); fang = new Float32Array(n);
     light = new Float32Array(n); caus = new Float32Array(n);
     glow.width = cols; glow.height = rows;
     glowImg = gctx.createImageData(cols, rows);
@@ -791,12 +843,39 @@
         if (h1 < (0.5 + d0) * 0.05) glyph(HALO[Math.floor(h2 * HALO.length)], x, y, TH.halo, 0.3 + (0.5 + d0) * 0.4);
         continue;
       }
-      const k = cls[i], L = light[i], sh = shade[i], q = Math.round(zb[i] * 4), ix = colr[i];
-      const de = clamp(d0 + (h2 - 0.5) * 0.1, 0.05, 1);
-      const ch = RAMP[clamp(Math.floor(de * (RAMP.length - 1)) + 1, 1, RAMP.length - 1)];
+      const k = cls[i], L = light[i], sh = shade[i], q = Math.round(zb[i] * 4), ix = colr[i], m = msk[i];
+      const de = clamp(d0 + (h2 - 0.5) * 0.06, 0.05, 1);
+      let ch = RAMP[clamp(Math.floor(de * (RAMP.length - 1)) + 1, 1, RAMP.length - 1)];
       const gcol = L > 0.55 ? brightCol(ix, q) : glyphCol(ix, q);
+      // fins are drawn as rays: pick the stroke that follows the ray through this cell
+      if (k === 3 && fang[i] !== 9) {
+        let a = fang[i] % Math.PI; if (a < 0) a += Math.PI;
+        const o = Math.floor((a + Math.PI / 8) / (Math.PI / 4)) % 4;
+        ch = de < 0.24 ? "'.:'"[o] : "-\\|/"[o];
+      }
+      if (m !== 15) {
+        // outline cell: only the covered quarters get a (half-size) key, so the silhouette is smooth
+        const fill = k === 3 ? finTile(ix, q) : tileCol(ix, q), h = C / 2;
+        ctx.fillStyle = fill;
+        if (m === 16) ctx.fillRect(x + h / 2 + 0.5, y + h / 2 + 0.5, h - 1, h - 1);
+        else {
+          // merge neighbouring quarters into one piece so the outline reads as a solid edge, not confetti
+          const L_ = m & 5, R_ = m & 10, T_ = m & 3, B_ = m & 12;
+          if (L_ === 5 && R_ === 10) ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+          else if (T_ === 3 || B_ === 12) {
+            if (T_ === 3) ctx.fillRect(x + 1, y + 1, C - 2, h - 1); else if (T_) ctx.fillRect(x + (T_ & 2 ? h : 1), y + 1, h - 1, h - 1);
+            if (B_ === 12) ctx.fillRect(x + 1, y + h, C - 2, h - 1); else if (B_) ctx.fillRect(x + (B_ & 8 ? h : 1), y + h, h - 1, h - 1);
+          } else {
+            if (L_ === 5) ctx.fillRect(x + 1, y + 1, h - 1, C - 2); else if (L_) ctx.fillRect(x + 1, y + (L_ & 4 ? h : 1), h - 1, h - 1);
+            if (R_ === 10) ctx.fillRect(x + h, y + 1, h - 1, C - 2); else if (R_) ctx.fillRect(x + h, y + (R_ & 8 ? h : 1), h - 1, h - 1);
+          }
+        }
+        const nq = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1);
+        if (nq >= 2 || k === 3) glyph(k === 3 ? ch : RAMP[clamp(Math.floor(de * 6) + 1, 1, 6)], x, y, gcol, (0.45 + nq * 0.1) - q * 0.06);
+        continue;
+      }
       if (k === 3) {
-        if (de > 0.26 || h1 > 0.45) tile(x, y, finTile(ix, q));
+        tile(x, y, finTile(ix, q));
         glyph(ch, x, y, gcol, 0.6 + de * 0.4 + L * 0.2 - q * 0.06);
       } else {
         tile(x, y, tileCol(ix, q));
